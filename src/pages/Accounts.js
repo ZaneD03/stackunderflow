@@ -6,6 +6,7 @@
 //Savings accounts, wishlists 
     // (unlocked after initial user defined goal for emergency savings is achieved)
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import ButtonGroup from 'react-bootstrap/ButtonGroup';
 import Button from 'react-bootstrap/Button';
 import Form from 'react-bootstrap/Form';
@@ -28,7 +29,7 @@ let nodeName2 = "Garage Wishlist";
 
 function AccountsPage() {
     // Changed to useState so you can toggle states live in your demo presentation!
-    const [accountProgress, setAccountProgress] = useState(0);
+    const [accountProgress, setAccountProgress] = useState(2);
 
     // Reusable Demo Controls Toolbar to place at the top of any view
     const renderDemoToolbar = () => (
@@ -106,17 +107,17 @@ function AccountsPage() {
                     {renderDemoToolbar()}
                     <Row>
                         <Col>
-                            <AccountHeader isSave = {true} headerName = {eSavingsName}/>
+                            <AccountHeader isSave = {true} headerName = {eSavingsName} useSavings={true}/>
                         </Col>
                     </Row>
                     <Row>
                         <Col md={2}>  
                         </Col>
                         <Col md={3}>
-                            <AccountNode isSave = {isSave1} nodeName = {nodeName1}/>    
+                            <AccountNode isSave = {isSave1} nodeName = {nodeName1} linkId = {12345}/>    
                         </Col>
                         <Col md={3}>
-                            <AccountNode isSave = {isSave2} nodeName = {nodeName2}/>
+                            <AccountNode isSave = {isSave2} nodeName = {nodeName2} linkId = {123456}/>
                         </Col>
                     </Row>
 

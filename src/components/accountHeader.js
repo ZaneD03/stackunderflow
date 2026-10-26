@@ -22,9 +22,10 @@ let remaining = goal - current
 let numItems = 12 //number of items in the wishlist
 
 
-function AccountHeader({isSave,headerName}){
+function AccountHeader({isSave,headerName,useSavings}){
     return(
         <Container>
+            {useSavings === true &&  
             <Row className="bg-light p-3">
                 <Col className="bg-light p-3"md={2}>
                     <h2>PROGRESS</h2>
@@ -40,8 +41,24 @@ function AccountHeader({isSave,headerName}){
                 
                 <div>Current: ${current} Number of items: {numItems} Last Deposit: {lastDeposit} Last Deposit Amount: ${lastDepositAmount}</div>}
                 </Col>
-            </Row>
-            
+            </Row>}
+                        {useSavings === false &&  
+            <Row className="bg-light p-3">
+                <Col className="bg-light p-3"md={2}>
+                    <h2>PROGRESS</h2>
+                    <h4> ${goal} </h4>
+                </Col>
+                <Col md={2} className="bg-light p-3">
+                    <h4>{headerName}</h4>
+                </Col>
+
+                <Col md={7} className="bg-light p-3">
+                    {isSave ? 
+                <div>Goal: ${goal} Current: ${current} Remaining: ${remaining} Last Deposit: {lastDeposit} Last Deposit Amount: ${lastDepositAmount}</div> : 
+                
+                <div>Current: ${current} Number of items: {numItems} Last Deposit: {lastDeposit} Last Deposit Amount: ${lastDepositAmount}</div>}
+                </Col>
+            </Row>}
             <Row>
             </Row>
             <Row>
