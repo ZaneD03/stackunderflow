@@ -10,8 +10,10 @@ export default function LandingPage() {
   const navigate = useNavigate();
   const [getData, setData] = useState([]);
   const data = useEffect(() => { async function test() {
+    try{
     let j = await fetch("http://localhost:5248/api/database-tables");
     setData(await j.text());
+    } catch {}
   }
   test();
 });
