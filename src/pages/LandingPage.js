@@ -4,19 +4,21 @@ import Button from 'react-bootstrap/Button';
 import Form from 'react-bootstrap/Form';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './LandingPage.css';
+import { getDatabaseTables } from '../api';
 
 export default function LandingPage() {
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
-  const [getData, setData] = useState([]);
-  const data = useEffect(() => { async function test() {
-    try {
-    let j = await fetch("http://localhost:5248/api/database-tables");
-    setData(await j.text());
-    } catch {}
-  }
-  test();
-});
+  const [getData, setData] = useState('');
+
+  // Backend connection test: show the database table names once on mount.
+  useEffect(() => {
+    const controller = new AbortController();
+    getDatabaseTables({ signal: controller.signal })
+      .then((tables) => setData(JSON.stringify(tables)))
+      .catch(() => {}); // backend not running — show nothing
+    return () => controller.abort();
+  }, []);
 
   function handleSubmit(event) {
     event.preventDefault();
