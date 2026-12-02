@@ -1,15 +1,31 @@
-// Sign-in / sign-up / password reset.
-// Used by: LandingPage (login), CreateAccount, ForgotPassword.
-// Backed by the Users + Passwords tables.
-// NOTE: these endpoints are not in the backend yet.
-import { post } from './client';
 
-// -> the signed-in user { userId, firstName, lastName, username, email }
-export const login = (email, password, options) =>
-  post('/auth/login', { email, password }, options);
+import { get, post } from './client';
 
-// { firstName, lastName, username, email, password } -> the new user
-export const register = (details, options) => post('/auth/register', details, options);
+// Authenticate an existing user.
+export const login = (email, password, options = {}) =>
+  post(
+    '/auth/login',
+    { email, password },
+    {
+      ...options,
+      auth: false,
+    }
+  );
 
-export const requestPasswordReset = (email, options) =>
-  post('/auth/forgot-password', { email }, options);
+// Register a new user.
+export const register = (details, options = {}) =>
+  post(
+    '/auth/register',
+    details,
+    {
+      ...options,
+      auth: false,
+    }
+  );
+
+// Retrieve the authenticated user's profile.
+export const getCurrentUser = (options = {}) =>
+  get('/auth/me', {
+    ...options,
+    auth: true,
+  });
