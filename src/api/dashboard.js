@@ -9,7 +9,7 @@ import { getTransactions, getMonthlyTotals } from './transactions';
 export async function getDashboardData(userId, options) {
   const [user, budget, emergencyFund, wishlists, transactions, monthlyTotals] = await Promise.all([
     getUser(userId, options),
-    getBudgetSummary(userId, options),
+    getBudgetSummary(options),
     getEmergencyFundProgress(userId, options),
     getWishlistsWithItems(userId, options),
     getTransactions(userId, {}, options),
