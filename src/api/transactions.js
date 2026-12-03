@@ -1,39 +1,209 @@
-﻿// Transactions table: transaction_id, user_id, date, amount_cents.
-// Used by: FinancialSummary (transactions by month), Dashboard (activity
-// tables, Monthly Savings bar chart), account activity displays.
-// NOTE: these endpoints are not in the backend yet.
-import { get, post, del } from './client';
+
+import { get, post, put, del } from './client';
 import { centsToDollars } from './money';
 
-// month is optional, 'YYYY-MM' (matches the FinancialSummary month picker).
-export const getTransactions = (userId, { month } = {}, options) =>
-  get(`/users/${userId}/transactions`, { ...options, query: { month } });
+// ==========================================
+// Transaction endpoints
+// ==========================================
 
-// { date: 'YYYY-MM-DD', amountCents }  (negative amountCents = money out)
-export const addTransaction = (userId, transaction, options) =>
-  post(`/users/${userId}/transactions`, transaction, options);
+const transactionPath = transactionId =>
+    `/transactions/${encodeURIComponent(transactionId)}`;
 
-export const deleteTransaction = (transactionId, options) => del(`/transactions/${transactionId}`, options);
+// Retrieve transactions belonging to the
+// currently authenticated user.
+//
+// Optional filter:
+// { month: '2026-12' }
 
-// Most recent positive transaction -> { date, amount } in dollars, or null.
-export async function getLastDeposit(userId, options) {
-  const transactions = await getTransactions(userId, {}, options);
-  const deposits = transactions
-    .filter((t) => t.amountCents > 0)
-    .sort((a, b) => b.date.localeCompare(a.date));
-  if (!deposits.length) return null;
-  return { date: deposits[0].date, amount: centsToDollars(deposits[0].amountCents) };
+export const getTransactions = (
+    { month } = {},
+    options = {}
+) =>
+    get('/transactions', {
+        ...options,
+        query: month ? { month } : {}
+    });
+
+// Retrieve an individual transaction.
+
+export const getTransaction = (
+    transactionId,
+    options = {}
+) =>
+    get(transactionPath(transactionId), options);
+
+// Create a transaction.
+//
+// Expected body:
+// {
+//     date: '2026-12-03',
+//     amountCents: 25000
+// }
+//
+// Date is optional during creation.
+
+export const addTransaction = (
+    transaction,
+    options = {}
+) =>
+    post('/transactions', transaction, options);
+
+// Update an existing transaction.
+
+export const updateTransaction = (
+    transactionId,
+    changes,
+    options = {}
+) =>
+    put(
+        transactionPath(transactionId),
+        changes,
+        options
+    );
+
+// Delete an existing transaction.
+
+export const deleteTransaction = (
+    transactionId,
+    options = {}
+) =>
+    del(transactionPath(transactionId), options);
+
+// Retrieve monthly totals calculated by the backend.
+
+export const getMonthlyTransactionTotals = (
+    options = {}
+) =>
+    get('/transactions/monthly-totals', options);
+
+// ==========================================
+// Transaction normalization
+// ==========================================
+
+export function normalizeTransaction(transaction) {
+    if (!transaction) {
+        return null;
+    }
+
+    return {
+        ...transaction,
+
+        // Convert integer cents into display dollars.
+        amount: centsToDollars(
+            transaction.amountCents
+        ),
+
+        // Support date-only and timestamp records.
+        calendarDate: transaction.date.slice(0, 10),
+
+        month: transaction.date.slice(0, 7)
+    };
 }
 
-// Net amount per month, oldest first, ready for the Dashboard BarChart:
-// -> [{ month: '2026-09', savings: 450 }, ...]
-export async function getMonthlyTotals(userId, options) {
-  const transactions = await getTransactions(userId, {}, options);
-  const totals = {};
-  transactions.forEach((t) => {
-    const month = t.date.slice(0, 7);
-    totals[month] = (totals[month] || 0) + centsToDollars(t.amountCents);
-  });
-  return Object.keys(totals).sort().map((month) => ({ month, savings: totals[month] }));
+export function normalizeMonthlyTotal(total) {
+    return {
+        ...total,
+
+        totalAmount: centsToDollars(
+            total.totalAmountCents
+        )
+    };
 }
 
+// ==========================================
+// Frontend-friendly retrieval helpers
+// ==========================================
+
+export async function getTransactionDetails(
+    transactionId,
+    options = {}
+) {
+    const transaction = await getTransaction(
+        transactionId,
+        options
+    );
+
+    return normalizeTransaction(transaction);
+}
+
+export async function getTransactionHistory(
+    filters = {},
+    options = {}
+) {
+    const transactions = await getTransactions(
+        filters,
+        options
+    );
+
+    return transactions.map(normalizeTransaction);
+}
+
+export async function getLatestTransaction(
+    options = {}
+) {
+    const transactions = await getTransactionHistory(
+        {},
+        options
+    );
+
+    // The backend already sorts newest first.
+    return transactions[0] ?? null;
+}
+
+export async function getRecentTransactions(
+    limit = 5,
+    options = {}
+) {
+    const transactions = await getTransactionHistory(
+        {},
+        options
+    );
+
+    return transactions.slice(0, limit);
+}
+
+export async function getMonthlyTotals(
+    options = {}
+) {
+    const totals = await getMonthlyTransactionTotals(
+        options
+    );
+
+    return totals.map(normalizeMonthlyTotal);
+}
+
+// ==========================================
+// Financial summary helpers
+// ==========================================
+
+export async function getTransactionSummary(
+    filters = {},
+    options = {}
+) {
+    const transactions = await getTransactionHistory(
+        filters,
+        options
+    );
+
+    const totalAmountCents = transactions.reduce(
+        (total, transaction) =>
+            total + transaction.amountCents,
+        0
+    );
+
+    return {
+        transactions,
+
+        transactionCount: transactions.length,
+
+        totalAmountCents,
+
+        totalAmount: centsToDollars(
+            totalAmountCents
+        ),
+
+        hasTransactions: transactions.length > 0,
+
+        latestTransaction: transactions[0] ?? null
+    };
+}

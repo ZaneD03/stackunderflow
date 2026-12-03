@@ -1,89 +1,1142 @@
-import { useRef, useState } from 'react';
+
+import { useEffect, useState } from 'react';
+
+import {
+    Alert,
+    Button,
+    Card,
+    Col,
+    Form,
+    Modal,
+    Row,
+    Spinner
+} from 'react-bootstrap';
+
 import AppHeader from '../components/header';
+import { useAuth } from '../context/AuthContext';
+
+import {
+    getTransactionSummary,
+    addTransaction,
+    updateTransaction,
+    deleteTransaction
+} from '../api/transactions';
+
+import { dollarsToCents } from '../api/money';
+
 import './FinancialSummary.css';
 
-const money = (amount) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
-// Frontend examples. Descriptions represent notes entered when recording activity.
-// Purchase events use an item name; connect these records to account activity later.
-const activity = [
-  { id: 1, date: '2026-09-01', account: 'Emergency Fund', description: 'Added part of my paycheck for unexpected expenses', amount: 200 },
-  { id: 2, date: '2026-09-03', account: 'Christmas Savings', description: 'Saving for Christmas gifts', amount: 150 },
-  { id: 3, date: '2026-09-10', account: 'Garage Wishlists', description: 'Added money for garage tools', amount: 100 },
-  { id: 4, date: '2026-09-17', account: 'Emergency Fund', description: 'Monthly emergency fund contribution', amount: 100 },
-  { id: 5, date: '2026-10-01', account: 'Christmas Savings', description: 'Added money for Christmas shopping', amount: 75 },
-  { id: 6, date: '2026-10-03', account: 'Emergency Fund', description: 'Emergency fund added — payday contribution', amount: 200 },
-  { id: 7, date: '2026-10-08', account: 'Garage Wishlists', type: 'purchase', itemName: 'Socket set', amount: -45 },
-  { id: 8, date: '2026-10-12', account: 'Christmas Savings', type: 'purchase', itemName: 'Desk lamp', amount: -35 },
-  { id: 9, date: '2026-10-15', account: 'Emergency Fund', description: 'Used emergency savings for a car repair', amount: -120 },
-  { id: 10, date: '2026-10-17', account: 'Garage Wishlists', description: 'Added money for the next garage project', amount: 80 },
-  { id: 11, date: '2026-10-18', account: 'Christmas Savings', type: 'purchase', itemName: 'Office chair', amount: -125 },
-];
-// Calculate each account's balance in chronological order before filtering by month.
-const balances = { 'Christmas Savings': 100, 'Garage Wishlists': 150, 'Emergency Fund': 500 };
-const transactions = activity.map((item) => {
-  balances[item.account] += item.amount;
-  return {
-    ...item,
-    description: item.type === 'purchase' ? `${item.itemName} has been purchased` : item.description,
-    balanceAfter: balances[item.account],
-  };
-}).reverse();
+// ==========================================
+// Constants and utility functions
+// ==========================================
+
+const MAX_AMOUNT_CENTS = 100000000000;
+
+const RECENT_TRANSACTION_LIMIT = 5;
+
+const money = amount =>
+    new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD'
+    }).format(amount);
+
+function getCurrentDate() {
+    const now = new Date();
+
+    const year = now.getFullYear();
+
+    const month = String(
+        now.getMonth() + 1
+    ).padStart(2, '0');
+
+    const day = String(
+        now.getDate()
+    ).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+}
+
+function getCurrentMonth() {
+    return getCurrentDate().slice(0, 7);
+}
+
+function formatDate(date) {
+    if (!date) {
+        return 'Unavailable';
+    }
+
+    const calendarDate = date.slice(0, 10);
+
+    const parsed = new Date(
+        `${calendarDate}T12:00:00`
+    );
+
+    if (Number.isNaN(parsed.getTime())) {
+        return calendarDate;
+    }
+
+    return parsed.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+    });
+}
+
+function formatMonth(month) {
+    const parsed = new Date(
+        `${month}-01T12:00:00`
+    );
+
+    if (Number.isNaN(parsed.getTime())) {
+        return month;
+    }
+
+    return parsed.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long'
+    });
+}
+
+function parseAmount(value) {
+    const normalized = String(value).trim();
+
+    if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
+        return null;
+    }
+
+    const cents = dollarsToCents(normalized);
+
+    if (
+        !Number.isSafeInteger(cents) ||
+        cents <= 0 ||
+        cents > MAX_AMOUNT_CENTS
+    ) {
+        return null;
+    }
+
+    return cents;
+}
+
+function isValidDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return false;
+    }
+
+    if (value.startsWith('0000-')) {
+        return false;
+    }
+
+    const parsed = new Date(
+        `${value}T00:00:00Z`
+    );
+
+    return (
+        !Number.isNaN(parsed.getTime()) &&
+        parsed.toISOString().slice(0, 10) === value
+    );
+}
+
+function getErrorMessage(error, fallback) {
+    const validationErrors = error?.data?.errors;
+
+    if (
+        validationErrors &&
+        typeof validationErrors === 'object'
+    ) {
+        const messages = Object.values(
+            validationErrors
+        ).flat();
+
+        if (messages.length > 0) {
+            return messages.join(' ');
+        }
+    }
+
+    return (
+        error?.data?.message ||
+        error?.message ||
+        fallback
+    );
+}
+
+// ==========================================
+// Financial Summary component
+// ==========================================
+
 export default function FinancialSummary() {
-  const [month, setMonth] = useState('2026-10');
-  const [showAll, setShowAll] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
-  const chatToggle = useRef(null);
-  function closeChat() {
-    setChatOpen(false);
-    chatToggle.current?.focus();
-  }
-  const filtered = transactions.filter((item) => item.date.startsWith(month));
-  return (
-    <div className="summary-page">
-      <AppHeader />
-      <main className="summary-content">
-        <header className="summary-heading">
-          <div><h1>Financial Summary</h1><p>Review your transactions by month.</p></div>
-          <div><label htmlFor="summary-month">Activity month</label><select id="summary-month" value={month} onChange={(event) => { setMonth(event.target.value); setShowAll(false); }}>
-            <option value="2026-10">October 2026</option><option value="2026-09">September 2026</option><option value="2026-08">August 2026</option>
-          </select></div>
-        </header>
-        <section className="summary-panel summary-transactions">
-          <div className="summary-section-heading"><h2>{showAll ? 'All transactions' : 'Recent transactions'}</h2>{filtered.length > 5 && <button type="button" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show recent' : 'View all transactions'} →</button>}</div>
-          <p className="summary-muted">Activity for the selected month. Balance after shows the remaining balance in that transaction’s account.</p>
-          {filtered.length ? <div className="summary-table-wrap"><table><caption className="visually-hidden">Sample transactions for {month}</caption><thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Account</th><th scope="col">Amount</th><th scope="col">Balance after</th></tr></thead><tbody>{(showAll ? filtered : filtered.slice(0, 5)).map((item) => <tr key={item.id}><td>{new Date(`${item.date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td><td>{item.description}</td><td><span className="summary-category-tag">{item.account}</span></td><td className={item.amount > 0 ? 'summary-income' : ''}>{item.amount > 0 ? '+' : '−'}{money(Math.abs(item.amount))}</td><td>{money(item.balanceAfter)}</td></tr>)}</tbody></table></div> : <p className="summary-empty">No transactions yet. Choose another month to explore the sample activity.</p>}
-        </section>
-        <div className="summary-chat-widget" onKeyDown={(event) => {
-          if (event.key === 'Escape' && chatOpen) { event.preventDefault(); closeChat(); }
-        }}>
-          {chatOpen && (
-            <section id="summary-chat-window" className="summary-chat-window" role="dialog" aria-labelledby="summary-chat-title">
-              <div className="summary-chat-header">
-                <h2 id="summary-chat-title">✦ AI assistant</h2>
-                <button type="button" onClick={closeChat} aria-label="Close AI assistant" autoFocus>×</button>
-              </div>
-              <div className="summary-chat-body">
-                <p className="summary-chat-greeting">Your account activity, made clearer.</p>
-                <p>Ask about purchases, savings, and your recent transactions.</p>
-              </div>
-              <div className="summary-chat-composer">
-                <label htmlFor="summary-chat-input" className="visually-hidden">Message AI assistant</label>
-                <input id="summary-chat-input" placeholder="Ask a question…" disabled />
-                <button type="button" disabled aria-label="Send message">↑</button>
-              </div>
-            </section>
-          )}
-          <button ref={chatToggle} type="button" className="summary-chat-toggle"
-            aria-label={chatOpen ? 'Close AI assistant' : 'Open AI assistant'}
-            aria-expanded={chatOpen} aria-controls={chatOpen ? 'summary-chat-window' : undefined}
-            onClick={() => chatOpen ? closeChat() : setChatOpen(true)}>
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-              <path d="M20 11.5a8 8 0 0 1-8 8H5l-3 2v-10a9 9 0 0 1 18 0Z" />
-              <path d="m12 6 1.4 3.6L17 11l-3.6 1.4L12 16l-1.4-3.6L7 11l3.6-1.4Z" />
-            </svg>
-          </button>
+    const { user, logout } = useAuth();
+
+    const userId = user?.userId;
+
+    // Transaction data
+
+    const [summary, setSummary] = useState(null);
+
+    const [month, setMonth] = useState(
+        getCurrentMonth
+    );
+
+    const [showAll, setShowAll] = useState(false);
+
+    const [reloadKey, setReloadKey] = useState(0);
+
+    // Loading and operation states
+
+    const [loading, setLoading] = useState(true);
+
+    const [saving, setSaving] = useState(false);
+
+    const [error, setError] = useState('');
+
+    const [success, setSuccess] = useState('');
+
+    const [actionError, setActionError] =
+        useState('');
+
+    // Transaction form
+
+    const [formOpen, setFormOpen] =
+        useState(false);
+
+    const [editingTransaction, setEditingTransaction] =
+        useState(null);
+
+    const [transactionDate, setTransactionDate] =
+        useState(getCurrentDate);
+
+    const [transactionAmount, setTransactionAmount] =
+        useState('');
+
+    const [formError, setFormError] =
+        useState('');
+
+    // Deletion confirmation
+
+    const [deleteTarget, setDeleteTarget] =
+        useState(null);
+
+    const [deleteError, setDeleteError] =
+        useState('');
+
+    // ==========================================
+    // Load transaction history
+    // ==========================================
+
+    useEffect(() => {
+        if (!userId) {
+            setSummary(null);
+            setLoading(false);
+            return;
+        }
+
+        const controller = new AbortController();
+
+        let active = true;
+
+        async function loadTransactions() {
+            setLoading(true);
+            setError('');
+            setSummary(null);
+
+            try {
+                const result =
+                    await getTransactionSummary(
+                        { month },
+                        {
+                            signal: controller.signal
+                        }
+                    );
+
+                if (!active) {
+                    return;
+                }
+
+                setSummary(result);
+            }
+            catch (requestError) {
+                if (
+                    !active ||
+                    controller.signal.aborted
+                ) {
+                    return;
+                }
+
+                if (requestError.status === 401) {
+                    logout();
+                    return;
+                }
+
+                setError(
+                    getErrorMessage(
+                        requestError,
+                        'Unable to load transactions.'
+                    )
+                );
+            }
+            finally {
+                if (active) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        loadTransactions();
+
+        return () => {
+            active = false;
+            controller.abort();
+        };
+    }, [userId, month, reloadKey, logout]);
+
+    // ==========================================
+    // Month selection and refresh
+    // ==========================================
+
+    function handleMonthChange(event) {
+        const selectedMonth = event.target.value;
+
+        if (!selectedMonth) {
+            return;
+        }
+
+        setMonth(selectedMonth);
+        setSummary(null);
+        setLoading(true);
+        setShowAll(false);
+        setSuccess('');
+        setActionError('');
+    }
+
+    function refreshTransactions() {
+        setActionError('');
+        setReloadKey(previous => previous + 1);
+    }
+
+    // ==========================================
+    // Transaction form management
+    // ==========================================
+
+    function openCreateForm() {
+        setEditingTransaction(null);
+
+        const today = getCurrentDate();
+
+        setTransactionDate(
+            today.startsWith(month)
+                ? today
+                : `${month}-01`
+        );
+
+        setTransactionAmount('');
+        setFormError('');
+        setSuccess('');
+        setActionError('');
+        setFormOpen(true);
+    }
+
+    function openEditForm(transaction) {
+        setEditingTransaction(transaction);
+
+        setTransactionDate(
+            transaction.calendarDate
+        );
+
+        setTransactionAmount(
+            transaction.amount.toFixed(2)
+        );
+
+        setFormError('');
+        setSuccess('');
+        setActionError('');
+        setFormOpen(true);
+    }
+
+    function resetForm() {
+        setFormOpen(false);
+        setEditingTransaction(null);
+        setTransactionAmount('');
+        setFormError('');
+    }
+
+    function closeForm() {
+        if (saving) {
+            return;
+        }
+
+        resetForm();
+    }
+
+    // ==========================================
+    // Create or update a transaction
+    // ==========================================
+
+    async function handleSaveTransaction(event) {
+        event.preventDefault();
+
+        if (saving) {
+            return;
+        }
+
+        setFormError('');
+        setSuccess('');
+        setActionError('');
+
+        if (!isValidDate(transactionDate)) {
+            setFormError(
+                'Enter a valid transaction date.'
+            );
+
+            return;
+        }
+
+        const amountCents = parseAmount(
+            transactionAmount
+        );
+
+        if (amountCents === null) {
+            setFormError(
+                'Enter a valid amount between $0.01 and ' +
+                '$1,000,000,000 with no more than two decimal places.'
+            );
+
+            return;
+        }
+
+        const request = {
+            date: transactionDate,
+            amountCents
+        };
+
+        setSaving(true);
+
+        try {
+            if (editingTransaction) {
+                await updateTransaction(
+                    editingTransaction.transactionId,
+                    request
+                );
+
+                setSuccess(
+                    'Transaction updated successfully.'
+                );
+            }
+            else {
+                await addTransaction(request);
+
+                setSuccess(
+                    'Transaction added successfully.'
+                );
+            }
+
+            // If the transaction belongs to a
+            // different month, display that month.
+
+            setMonth(
+                transactionDate.slice(0, 7)
+            );
+
+            setShowAll(false);
+
+            resetForm();
+
+            setReloadKey(previous => previous + 1);
+        }
+        catch (requestError) {
+            if (requestError.status === 401) {
+                logout();
+                return;
+            }
+
+            if (requestError.status === 404) {
+                resetForm();
+
+                setActionError(
+                    'This transaction is no longer available.'
+                );
+
+                setReloadKey(previous => previous + 1);
+
+                return;
+            }
+
+            if (requestError.status === 0) {
+                resetForm();
+
+                setActionError(
+                    'The operation could not be confirmed. ' +
+                    'Refresh the transaction history before retrying.'
+                );
+
+                return;
+            }
+
+            setFormError(
+                getErrorMessage(
+                    requestError,
+                    'Unable to save the transaction.'
+                )
+            );
+        }
+        finally {
+            setSaving(false);
+        }
+    }
+
+    // ==========================================
+    // Delete transaction
+    // ==========================================
+
+    function openDeleteConfirmation(transaction) {
+        setDeleteTarget(transaction);
+        setDeleteError('');
+        setSuccess('');
+        setActionError('');
+    }
+
+    function closeDeleteConfirmation() {
+        if (saving) {
+            return;
+        }
+
+        setDeleteTarget(null);
+        setDeleteError('');
+    }
+
+    async function handleDeleteTransaction() {
+        if (!deleteTarget || saving) {
+            return;
+        }
+
+        setSaving(true);
+        setDeleteError('');
+        setSuccess('');
+        setActionError('');
+
+        try {
+            await deleteTransaction(
+                deleteTarget.transactionId
+            );
+
+            setDeleteTarget(null);
+
+            setSuccess(
+                'Transaction deleted successfully.'
+            );
+
+            setReloadKey(previous => previous + 1);
+        }
+        catch (requestError) {
+            if (requestError.status === 401) {
+                logout();
+                return;
+            }
+
+            if (requestError.status === 404) {
+                setDeleteTarget(null);
+
+                setActionError(
+                    'This transaction is no longer available.'
+                );
+
+                setReloadKey(previous => previous + 1);
+
+                return;
+            }
+
+            if (requestError.status === 0) {
+                setDeleteTarget(null);
+
+                setActionError(
+                    'Deletion could not be confirmed. ' +
+                    'Refresh the transaction history before retrying.'
+                );
+
+                return;
+            }
+
+            setDeleteError(
+                getErrorMessage(
+                    requestError,
+                    'Unable to delete the transaction.'
+                )
+            );
+        }
+        finally {
+            setSaving(false);
+        }
+    }
+
+    // ==========================================
+    // Derived display data
+    // ==========================================
+
+    const transactions =
+        summary?.transactions ?? [];
+
+    const visibleTransactions = showAll
+        ? transactions
+        : transactions.slice(
+            0,
+            RECENT_TRANSACTION_LIMIT
+        );
+
+    // ==========================================
+    // Summary cards
+    // ==========================================
+
+    function renderSummaryCards() {
+        if (!summary || loading || error) {
+            return null;
+        }
+
+        return (
+            <Row className="g-3 mb-4">
+                <Col md={4}>
+                    <Card className="h-100">
+                        <Card.Body>
+                            <div className="text-muted mb-2">
+                                Total transaction amount
+                            </div>
+
+                            <h3 className="mb-0">
+                                {money(
+                                    summary.totalAmount
+                                )}
+                            </h3>
+
+                            <small className="text-muted">
+                                {formatMonth(month)}
+                            </small>
+                        </Card.Body>
+                    </Card>
+                </Col>
+
+                <Col md={4}>
+                    <Card className="h-100">
+                        <Card.Body>
+                            <div className="text-muted mb-2">
+                                Transaction count
+                            </div>
+
+                            <h3 className="mb-0">
+                                {summary.transactionCount}
+                            </h3>
+
+                            <small className="text-muted">
+                                Recorded this month
+                            </small>
+                        </Card.Body>
+                    </Card>
+                </Col>
+
+                <Col md={4}>
+                    <Card className="h-100">
+                        <Card.Body>
+                            <div className="text-muted mb-2">
+                                Latest transaction
+                            </div>
+
+                            <h3 className="mb-0">
+                                {summary.latestTransaction
+                                    ? money(
+                                        summary.latestTransaction.amount
+                                    )
+                                    : 'None'}
+                            </h3>
+
+                            <small className="text-muted">
+                                {summary.latestTransaction
+                                    ? formatDate(
+                                        summary.latestTransaction.date
+                                    )
+                                    : 'No recorded activity'}
+                            </small>
+                        </Card.Body>
+                    </Card>
+                </Col>
+            </Row>
+        );
+    }
+
+    // ==========================================
+    // Transaction table
+    // ==========================================
+
+    function renderTransactions() {
+        if (loading) {
+            return (
+                <div className="text-center py-5">
+                    <Spinner animation="border" />
+
+                    <p className="mt-3 text-muted">
+                        Loading transactions...
+                    </p>
+                </div>
+            );
+        }
+
+        if (error) {
+            return (
+                <Alert variant="danger">
+                    <p>{error}</p>
+
+                    <Button
+                        variant="outline-danger"
+                        onClick={refreshTransactions}
+                    >
+                        Retry
+                    </Button>
+                </Alert>
+            );
+        }
+
+        if (transactions.length === 0) {
+            return (
+                <div className="summary-empty py-4">
+                    <h5>No transactions recorded</h5>
+
+                    <p className="text-muted">
+                        There are no transactions for
+                        {' '}
+                        {formatMonth(month)}.
+                    </p>
+
+                    <Button
+                        variant="success"
+                        onClick={openCreateForm}
+                        disabled={saving}
+                    >
+                        Add your first transaction
+                    </Button>
+                </div>
+            );
+        }
+
+        return (
+            <>
+                <div className="summary-table-wrap">
+                    <table>
+                        <caption className="visually-hidden">
+                            Transactions for
+                            {' '}
+                            {formatMonth(month)}
+                        </caption>
+
+                        <thead>
+                            <tr>
+                                <th scope="col">
+                                    Date
+                                </th>
+
+                                <th scope="col">
+                                    Transaction ID
+                                </th>
+
+                                <th scope="col">
+                                    Amount
+                                </th>
+
+                                <th scope="col">
+                                    Actions
+                                </th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {visibleTransactions.map(
+                                transaction => (
+                                    <tr
+                                        key={
+                                            transaction.transactionId
+                                        }
+                                    >
+                                        <td>
+                                            {formatDate(
+                                                transaction.date
+                                            )}
+                                        </td>
+
+                                        <td>
+                                            #{transaction.transactionId}
+                                        </td>
+
+                                        <td className="fw-semibold">
+                                            {money(
+                                                transaction.amount
+                                            )}
+                                        </td>
+
+                                        <td>
+                                            <div className="d-flex flex-wrap gap-2">
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline-primary"
+                                                    disabled={saving}
+                                                    onClick={() =>
+                                                        openEditForm(
+                                                            transaction
+                                                        )
+                                                    }
+                                                >
+                                                    Edit
+                                                </Button>
+
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline-danger"
+                                                    disabled={saving}
+                                                    onClick={() =>
+                                                        openDeleteConfirmation(
+                                                            transaction
+                                                        )
+                                                    }
+                                                >
+                                                    Delete
+                                                </Button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                )
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+
+                <p className="text-muted small mt-3 mb-0">
+                    Showing {visibleTransactions.length}
+                    {' '}of {transactions.length}
+                    {' '}transactions.
+                </p>
+            </>
+        );
+    }
+
+    // ==========================================
+    // Create and edit modal
+    // ==========================================
+
+    function renderTransactionModal() {
+        return (
+            <Modal
+                show={formOpen}
+                onHide={closeForm}
+                backdrop={saving ? 'static' : true}
+                keyboard={!saving}
+                centered
+            >
+                <Form onSubmit={handleSaveTransaction}>
+                    <Modal.Header closeButton={!saving}>
+                        <Modal.Title>
+                            {editingTransaction
+                                ? 'Edit Transaction'
+                                : 'Add Transaction'}
+                        </Modal.Title>
+                    </Modal.Header>
+
+                    <Modal.Body>
+                        {formError && (
+                            <Alert variant="danger">
+                                {formError}
+                            </Alert>
+                        )}
+
+                        <fieldset disabled={saving}>
+                            <Form.Group
+                                className="mb-3"
+                                controlId="transaction-date"
+                            >
+                                <Form.Label>
+                                    Transaction date
+                                </Form.Label>
+
+                                <Form.Control
+                                    type="date"
+                                    value={transactionDate}
+                                    onChange={event =>
+                                        setTransactionDate(
+                                            event.target.value
+                                        )
+                                    }
+                                    required
+                                />
+                            </Form.Group>
+
+                            <Form.Group
+                                className="mb-3"
+                                controlId="transaction-amount"
+                            >
+                                <Form.Label>
+                                    Amount ($)
+                                </Form.Label>
+
+                                <Form.Control
+                                    type="number"
+                                    inputMode="decimal"
+                                    min="0.01"
+                                    max="1000000000"
+                                    step="0.01"
+                                    placeholder="0.00"
+                                    value={transactionAmount}
+                                    onChange={event =>
+                                        setTransactionAmount(
+                                            event.target.value
+                                        )
+                                    }
+                                    required
+                                />
+
+                                <Form.Text className="text-muted">
+                                    Enter a positive transaction amount.
+                                </Form.Text>
+                            </Form.Group>
+                        </fieldset>
+
+                        <Alert
+                            variant="info"
+                            className="mb-0"
+                        >
+                            Transaction records do not modify
+                            your emergency savings balance
+                            or monthly budget.
+                        </Alert>
+                    </Modal.Body>
+
+                    <Modal.Footer>
+                        <Button
+                            variant="secondary"
+                            onClick={closeForm}
+                            disabled={saving}
+                        >
+                            Cancel
+                        </Button>
+
+                        <Button
+                            variant="success"
+                            type="submit"
+                            disabled={saving}
+                        >
+                            {saving && (
+                                <Spinner
+                                    animation="border"
+                                    size="sm"
+                                    className="me-2"
+                                />
+                            )}
+
+                            {editingTransaction
+                                ? 'Save Changes'
+                                : 'Add Transaction'}
+                        </Button>
+                    </Modal.Footer>
+                </Form>
+            </Modal>
+        );
+    }
+
+    // ==========================================
+    // Delete confirmation modal
+    // ==========================================
+
+    function renderDeleteModal() {
+        return (
+            <Modal
+                show={Boolean(deleteTarget)}
+                onHide={closeDeleteConfirmation}
+                backdrop={saving ? 'static' : true}
+                keyboard={!saving}
+                centered
+            >
+                <Modal.Header closeButton={!saving}>
+                    <Modal.Title>
+                        Delete Transaction
+                    </Modal.Title>
+                </Modal.Header>
+
+                <Modal.Body>
+                    {deleteError && (
+                        <Alert variant="danger">
+                            {deleteError}
+                        </Alert>
+                    )}
+
+                    <p>
+                        Are you sure you want to delete
+                        this transaction?
+                    </p>
+
+                    {deleteTarget && (
+                        <Card className="mb-3">
+                            <Card.Body>
+                                <p className="mb-1">
+                                    <strong>Date:</strong>
+                                    {' '}
+                                    {formatDate(
+                                        deleteTarget.date
+                                    )}
+                                </p>
+
+                                <p className="mb-0">
+                                    <strong>Amount:</strong>
+                                    {' '}
+                                    {money(
+                                        deleteTarget.amount
+                                    )}
+                                </p>
+                            </Card.Body>
+                        </Card>
+                    )}
+
+                    <p className="text-danger mb-0">
+                        This action cannot be undone.
+                    </p>
+                </Modal.Body>
+
+                <Modal.Footer>
+                    <Button
+                        variant="secondary"
+                        onClick={closeDeleteConfirmation}
+                        disabled={saving}
+                    >
+                        Cancel
+                    </Button>
+
+                    <Button
+                        variant="danger"
+                        onClick={handleDeleteTransaction}
+                        disabled={saving}
+                    >
+                        {saving && (
+                            <Spinner
+                                animation="border"
+                                size="sm"
+                                className="me-2"
+                            />
+                        )}
+
+                        Delete Transaction
+                    </Button>
+                </Modal.Footer>
+            </Modal>
+        );
+    }
+
+    // ==========================================
+    // Main page
+    // ==========================================
+
+    return (
+        <div className="summary-page">
+            <AppHeader />
+
+            <main className="summary-content">
+                <header className="summary-heading">
+                    <div>
+                        <h1>Financial Summary</h1>
+
+                        <p>
+                            Review and manage your
+                            recorded transactions by month.
+                        </p>
+                    </div>
+
+                    <Form.Group controlId="summary-month">
+                        <Form.Label>
+                            Activity month
+                        </Form.Label>
+
+                        <Form.Control
+                            type="month"
+                            value={month}
+                            onChange={handleMonthChange}
+                            disabled={saving}
+                        />
+                    </Form.Group>
+                </header>
+
+                {success && (
+                    <Alert
+                        variant="success"
+                        dismissible
+                        onClose={() => setSuccess('')}
+                    >
+                        {success}
+                    </Alert>
+                )}
+
+                {actionError && (
+                    <Alert
+                        variant="danger"
+                        dismissible
+                        onClose={() => setActionError('')}
+                    >
+                        {actionError}
+                    </Alert>
+                )}
+
+                {renderSummaryCards()}
+
+                <section className="summary-panel summary-transactions">
+                    <div className="summary-section-heading">
+                        <h2>
+                            {showAll
+                                ? 'All transactions'
+                                : 'Recent transactions'}
+                        </h2>
+
+                        <div className="d-flex flex-wrap gap-2">
+                            <Button
+                                variant="outline-secondary"
+                                onClick={refreshTransactions}
+                                disabled={loading || saving}
+                            >
+                                Refresh
+                            </Button>
+
+                            <Button
+                                variant="success"
+                                onClick={openCreateForm}
+                                disabled={loading || saving}
+                            >
+                                Add Transaction
+                            </Button>
+                        </div>
+                    </div>
+
+                    <p className="summary-muted">
+                        Recorded transaction amounts for
+                        {' '}
+                        {formatMonth(month)}.
+                        These amounts do not represent
+                        account balances or net savings.
+                    </p>
+
+                    {renderTransactions()}
+
+                    {!loading &&
+                        !error &&
+                        transactions.length >
+                            RECENT_TRANSACTION_LIMIT && (
+                            <div className="mt-3">
+                                <Button
+                                    variant="outline-primary"
+                                    onClick={() =>
+                                        setShowAll(
+                                            previous => !previous
+                                        )
+                                    }
+                                >
+                                    {showAll
+                                        ? 'Show recent transactions'
+                                        : 'View all transactions'}
+                                </Button>
+                            </div>
+                        )}
+                </section>
+            </main>
+
+            {renderTransactionModal()}
+
+            {renderDeleteModal()}
         </div>
-      </main>
-    </div>
-  );
+    );
 }
