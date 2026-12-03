@@ -16,16 +16,23 @@ import { useAuth } from '../context/AuthContext';
 
 export default function AppHeader() {
   const navigate = useNavigate();
-  const { logout, isAuthenticated } = useAuth();
+  const { signOut, isAuthenticated } = useAuth();
 
   // Terminate the current authentication session.
-  function handleLogout() {
-    logout();
+  async function handleLogout() {
+  const revoked = await signOut();
 
-    navigate('/', {
-      replace: true,
-    });
+  navigate('/', {
+    replace: true,
+  });
+
+  if (!revoked) {
+    window.alert(
+      'You have been signed out locally, but the server ' +
+      'could not confirm session revocation.'
+    );
   }
+}
 
   return (
     <Navbar expand="lg" className="bg-body-tertiary">
@@ -80,17 +87,19 @@ export default function AppHeader() {
 
                 <div className="notifications-empty">
 
-                  <span aria-hidden="true">✓</span>
+    <span aria-hidden="true">
+        &#10003;
+    </span>
 
-                  <p className="fw-semibold mb-1">
-                    You’re all caught up
-                  </p>
+    <p className="fw-semibold mb-1">
+        You're all caught up
+    </p>
 
-                  <p className="small text-body-secondary mb-0">
-                    No new notifications.
-                  </p>
+    <p className="small text-body-secondary mb-0">
+        No new notifications.
+    </p>
 
-                </div>
+</div>
               </NavDropdown>
             )}
 

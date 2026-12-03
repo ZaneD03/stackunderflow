@@ -1,5 +1,4 @@
 
-import { useEffect, useState } from 'react';
 
 import { Link } from 'react-router-dom';
 
@@ -24,11 +23,7 @@ import {
     Tooltip
 } from 'recharts';
 
-import { useAuth } from '../context/AuthContext';
 
-import {
-    getFinancialSummaryData
-} from '../api/financialSummary';
 
 import './FinancialReport.css';
 
@@ -130,100 +125,13 @@ function MetricCard({
 // Financial reporting component
 // ==========================================
 
-export default function FinancialReport({
+    export default function FinancialReport({
+    report,
     month,
-    reloadKey = 0
+    loading = false,
+    error = '',
+    onRetry
 }) {
-    const { user, logout } = useAuth();
-
-    const userId = user?.userId;
-
-    const [report, setReport] = useState(null);
-
-    const [loading, setLoading] = useState(true);
-
-    const [error, setError] = useState('');
-
-    const [retryKey, setRetryKey] = useState(0);
-
-    // ======================================
-    // Retrieve authenticated financial report
-    // ======================================
-
-    useEffect(() => {
-        if (!userId || !month) {
-            setReport(null);
-            setLoading(false);
-            return;
-        }
-
-        const controller = new AbortController();
-
-        let active = true;
-
-        async function loadReport() {
-            setLoading(true);
-            setError('');
-            setReport(null);
-
-            try {
-                const response =
-                    await getFinancialSummaryData(
-                        { month },
-                        { signal: controller.signal }
-                    );
-
-                if (active) {
-                    setReport({
-                        ...response,
-                        loadedForUserId: userId,
-                        loadedForReloadKey: reloadKey
-                    });
-                }
-            }
-            catch (requestError) {
-                if (
-                    !active ||
-                    controller.signal.aborted
-                ) {
-                    return;
-                }
-
-                if (requestError.status === 401) {
-                    logout();
-                    return;
-                }
-
-                setError(
-                    requestError.message ||
-                    'Unable to load financial analysis.'
-                );
-            }
-            finally {
-                if (active) {
-                    setLoading(false);
-                }
-            }
-        }
-
-        loadReport();
-
-        return () => {
-            active = false;
-            controller.abort();
-        };
-    }, [
-        userId,
-        month,
-        reloadKey,
-        retryKey,
-        logout
-    ]);
-
-    // ======================================
-    // Loading and error states
-    // ======================================
-
     if (loading) {
         return (
             <div
@@ -236,7 +144,9 @@ export default function FinancialReport({
                     size="sm"
                 />
 
-                <span>Loading financial analysis...</span>
+                <span>
+                    Loading financial analysis...
+                </span>
             </div>
         );
     }
@@ -253,9 +163,7 @@ export default function FinancialReport({
                 <Button
                     size="sm"
                     variant="outline-danger"
-                    onClick={() =>
-                        setRetryKey(previous => previous + 1)
-                    }
+                    onClick={onRetry}
                 >
                     Try Again
                 </Button>
@@ -263,12 +171,7 @@ export default function FinancialReport({
         );
     }
 
-    if (
-        !report ||
-        report.loadedForUserId !== userId ||
-        report.loadedForReloadKey !== reloadKey ||
-        report.month !== month
-    ) {
+    if (!report || report.month !== month) {
         return null;
     }
 

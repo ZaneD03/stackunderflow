@@ -140,14 +140,41 @@ export async function request(
 
   // Handle unsuccessful HTTP responses.
   if (!response.ok) {
-    const message =
+  let message;
+
+  if (response.status === 429) {
+    message =
+      'Too many requests. Please wait before trying again.';
+
+    const retryAfter =
+      response.headers.get('Retry-After');
+
+    if (retryAfter) {
+      const seconds = Number(retryAfter);
+
+      if (Number.isFinite(seconds) && seconds > 0) {
+        message =
+          `Too many requests. Try again in ` +
+          `${Math.ceil(seconds)} seconds.`;
+      }
+    }
+  } else if (response.status >= 500) {
+    message =
+      'The server encountered an error. Please try again later.';
+  } else {
+    message =
       data?.message ||
       data?.detail ||
       data?.title ||
       `Request failed (${response.status})`;
-
-    throw new ApiError(message, response.status, data);
   }
+
+  throw new ApiError(
+    message,
+    response.status,
+    data
+  );
+}
 
   return data;
 }

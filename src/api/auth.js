@@ -29,3 +29,10 @@ export const getCurrentUser = (options = {}) =>
     ...options,
     auth: true,
   });
+
+  // Revoke the current authenticated session.
+export const logoutSession = (options = {}) =>
+  post('/auth/logout', undefined, {
+    ...options,
+    auth: true,
+  });

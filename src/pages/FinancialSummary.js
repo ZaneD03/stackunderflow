@@ -17,11 +17,14 @@ import AppHeader from '../components/header';
 import { useAuth } from '../context/AuthContext';
 
 import {
-    getTransactionSummary,
     addTransaction,
     updateTransaction,
     deleteTransaction
 } from '../api/transactions';
+
+import {
+    getFinancialSummaryData
+} from '../api/financialSummary';
 
 import { dollarsToCents } from '../api/money';
 
@@ -171,7 +174,7 @@ export default function FinancialSummary() {
 
     // Transaction data
 
-    const [summary, setSummary] = useState(null);
+    const [report, setReport] = useState(null);
 
     const [month, setMonth] = useState(
         getCurrentMonth
@@ -224,70 +227,71 @@ export default function FinancialSummary() {
     // ==========================================
 
     useEffect(() => {
-        if (!userId) {
-            setSummary(null);
-            setLoading(false);
-            return;
+    if (!userId) {
+        setReport(null);
+        setLoading(false);
+        return;
+    }
+
+    const controller = new AbortController();
+
+    let active = true;
+
+    async function loadFinancialReport() {
+        setLoading(true);
+        setError('');
+        setReport(null);
+
+        try {
+            const result = await getFinancialSummaryData(
+                { month },
+                { signal: controller.signal }
+            );
+
+            if (!active) {
+                return;
+            }
+
+            setReport({
+                ...result,
+                loadedForUserId: userId,
+                loadedForReloadKey: reloadKey
+            });
         }
-
-        const controller = new AbortController();
-
-        let active = true;
-
-        async function loadTransactions() {
-            setLoading(true);
-            setError('');
-            setSummary(null);
-
-            try {
-                const result =
-                    await getTransactionSummary(
-                        { month },
-                        {
-                            signal: controller.signal
-                        }
-                    );
-
-                if (!active) {
-                    return;
-                }
-
-                setSummary(result);
+        catch (requestError) {
+            if (
+                !active ||
+                controller.signal.aborted
+            ) {
+                return;
             }
-            catch (requestError) {
-                if (
-                    !active ||
-                    controller.signal.aborted
-                ) {
-                    return;
-                }
 
-                if (requestError.status === 401) {
-                    logout();
-                    return;
-                }
-
-                setError(
-                    getErrorMessage(
-                        requestError,
-                        'Unable to load transactions.'
-                    )
-                );
+            if (requestError.status === 401) {
+                logout();
+                return;
             }
-            finally {
-                if (active) {
-                    setLoading(false);
-                }
+
+            setError(
+                getErrorMessage(
+                    requestError,
+                    'Unable to load the financial summary.'
+                )
+            );
+        }
+        finally {
+            if (active) {
+                setLoading(false);
             }
         }
+    }
 
-        loadTransactions();
+    loadFinancialReport();
 
-        return () => {
-            active = false;
-            controller.abort();
-        };
-    }, [userId, month, reloadKey, logout]);
+    return () => {
+        active = false;
+        controller.abort();
+    };
+}, [userId, month, reloadKey, logout]);
 
     // ==========================================
     // Month selection and refresh
@@ -301,7 +305,7 @@ export default function FinancialSummary() {
         }
 
         setMonth(selectedMonth);
-        setSummary(null);
+        setReport(null);
         setLoading(true);
         setShowAll(false);
         setSuccess('');
@@ -571,8 +575,19 @@ export default function FinancialSummary() {
     // Derived display data
     // ==========================================
 
-    const transactions =
-        summary?.transactions ?? [];
+    const currentReport =
+    report &&
+    report.loadedForUserId === userId &&
+    report.loadedForReloadKey === reloadKey &&
+    report.month === month
+        ? report
+        : null;
+
+const summary =
+    currentReport?.transactionReport ?? null;
+
+const transactions =
+    summary?.transactions ?? [];
 
     const visibleTransactions = showAll
         ? transactions
@@ -1055,9 +1070,12 @@ export default function FinancialSummary() {
                 </header>
 
                 <FinancialReport
-                  month={month}
-                  reloadKey={reloadKey}
-                />
+    report={currentReport}
+    month={month}
+    loading={loading}
+    error={error}
+    onRetry={refreshTransactions}
+/>
 
 
                 {success && (

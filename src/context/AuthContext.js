@@ -1,16 +1,17 @@
-
 import {
   createContext,
   useContext,
   useEffect,
   useState,
   useCallback,
+  useRef,
 } from 'react';
 
 import {
   login as loginRequest,
   register as registerRequest,
   getCurrentUser,
+  logoutSession,
 } from '../api/auth';
 
 import {
@@ -19,27 +20,65 @@ import {
   removeToken,
 } from '../api/token';
 
-// Create the authentication context.
 const AuthContext = createContext(null);
 
-// Authentication provider.
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState(null);
 
-  // Clear the authenticated session.
+  // Increment whenever the authentication session changes.
+  const sessionVersion = useRef(0);
+
+  // Clear local authentication state.
   const logout = useCallback(() => {
+    sessionVersion.current += 1;
+
     removeToken();
+
     setUser(null);
     setAuthError(null);
+    setLoading(false);
   }, []);
 
-  // Save authentication information returned by the API.
-  const saveSession = useCallback((response) => {
-    if (!response?.token || !response?.userId) {
-      throw new Error('Invalid authentication response.');
+  // Explicit user sign-out.
+  const signOut = useCallback(async () => {
+    const token = getToken();
+
+    // Start the revocation request while the token
+    // is still available to the API client.
+    const revocation = token
+      ? logoutSession()
+      : Promise.resolve();
+
+    // Immediately remove local authentication.
+    logout();
+
+    try {
+      await revocation;
+
+      return true;
+    } catch (error) {
+      // An already invalid token needs no further revocation.
+      if (error.status === 401) {
+        return true;
+      }
+
+      // Local logout succeeded, but server revocation
+      // could not be confirmed.
+      return false;
     }
+  }, [logout]);
+
+  // Save authentication information.
+  const saveSession = useCallback(response => {
+    if (!response?.token || !response?.userId) {
+      throw new Error(
+        'Invalid authentication response.'
+      );
+    }
+
+    sessionVersion.current += 1;
 
     setToken(response.token);
 
@@ -53,6 +92,7 @@ export function AuthProvider({ children }) {
 
     setUser(authenticatedUser);
     setAuthError(null);
+    setLoading(false);
 
     return authenticatedUser;
   }, []);
@@ -60,6 +100,8 @@ export function AuthProvider({ children }) {
   // Authenticate an existing user.
   const login = useCallback(
     async (email, password) => {
+      const version = ++sessionVersion.current;
+
       setAuthError(null);
 
       try {
@@ -68,26 +110,46 @@ export function AuthProvider({ children }) {
           password
         );
 
+        if (version !== sessionVersion.current) {
+          throw new Error(
+            'Authentication request cancelled.'
+          );
+        }
+
         return saveSession(response);
       } catch (error) {
-        setAuthError(error.message);
+        if (version === sessionVersion.current) {
+          setAuthError(error.message);
+        }
+
         throw error;
       }
     },
     [saveSession]
   );
 
-  // Register and authenticate a new user.
+  // Register a new user.
   const register = useCallback(
-    async (details) => {
+    async details => {
+      const version = ++sessionVersion.current;
+
       setAuthError(null);
 
       try {
         const response = await registerRequest(details);
 
+        if (version !== sessionVersion.current) {
+          throw new Error(
+            'Authentication request cancelled.'
+          );
+        }
+
         return saveSession(response);
       } catch (error) {
-        setAuthError(error.message);
+        if (version === sessionVersion.current) {
+          setAuthError(error.message);
+        }
+
         throw error;
       }
     },
@@ -95,34 +157,52 @@ export function AuthProvider({ children }) {
   );
 
   // Synchronize an updated authenticated profile.
-const updateSessionProfile = useCallback((profile) => {
+  const updateSessionProfile = useCallback(profile => {
     setUser(previous => {
-        if (
-            !previous ||
-            !getToken() ||
-            previous.userId !== profile.userId
-        ) {
-            return previous;
-        }
+      if (
+        !previous ||
+        !getToken() ||
+        previous.userId !== profile.userId
+      ) {
+        return previous;
+      }
 
-        return {
-            ...previous,
-            ...profile
-        };
+      return {
+        ...previous,
+        ...profile,
+      };
     });
-}, []);
+  }, []);
 
-  // Refresh the authenticated user's profile.
+  // Refresh the current authenticated user's profile.
   const refreshUser = useCallback(async () => {
+    const version = sessionVersion.current;
+    const token = getToken();
+
+    if (!token) {
+      return null;
+    }
+
     try {
       const profile = await getCurrentUser();
+
+      if (
+        version !== sessionVersion.current ||
+        token !== getToken()
+      ) {
+        return null;
+      }
 
       setUser(profile);
       setAuthError(null);
 
       return profile;
     } catch (error) {
-      if (error.status === 401) {
+      if (
+        version === sessionVersion.current &&
+        token === getToken() &&
+        error.status === 401
+      ) {
         logout();
       }
 
@@ -133,15 +213,26 @@ const updateSessionProfile = useCallback((profile) => {
   // Restore authentication when the application loads.
   useEffect(() => {
     const controller = new AbortController();
+
     let active = true;
 
-    async function restoreSession() {
-      const token = getToken();
+    const version = sessionVersion.current;
+    const token = getToken();
 
+    function isCurrentSession() {
+      return (
+        active &&
+        version === sessionVersion.current &&
+        token === getToken()
+      );
+    }
+
+    async function restoreSession() {
       if (!token) {
         if (active) {
           setLoading(false);
         }
+
         return;
       }
 
@@ -150,12 +241,12 @@ const updateSessionProfile = useCallback((profile) => {
           signal: controller.signal,
         });
 
-        if (active) {
+        if (isCurrentSession()) {
           setUser(profile);
           setAuthError(null);
         }
       } catch (error) {
-        if (active) {
+        if (isCurrentSession()) {
           if (error.status === 401) {
             logout();
           } else {
@@ -163,7 +254,7 @@ const updateSessionProfile = useCallback((profile) => {
           }
         }
       } finally {
-        if (active) {
+        if (isCurrentSession()) {
           setLoading(false);
         }
       }
@@ -179,7 +270,9 @@ const updateSessionProfile = useCallback((profile) => {
 
   // Automatically clear expired authentication tokens.
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      return;
+    }
 
     const token = getToken();
 
@@ -204,15 +297,19 @@ const updateSessionProfile = useCallback((profile) => {
         return;
       }
 
-      const expirationTime = payload.exp * 1000;
-      const remainingTime = expirationTime - Date.now();
+      const remainingTime =
+        payload.exp * 1000 - Date.now();
 
       if (remainingTime <= 0) {
         logout();
         return;
       }
 
-      timeout = setTimeout(logout, remainingTime);
+      timeout = setTimeout(() => {
+        if (token === getToken()) {
+          logout();
+        }
+      }, remainingTime);
     } catch {
       logout();
     }
@@ -222,7 +319,6 @@ const updateSessionProfile = useCallback((profile) => {
     };
   }, [user, logout]);
 
-  // Values available to all authenticated components.
   const value = {
     user,
     loading,
@@ -231,6 +327,7 @@ const updateSessionProfile = useCallback((profile) => {
     login,
     register,
     logout,
+    signOut,
     refreshUser,
     updateSessionProfile,
     clearAuthError: () => setAuthError(null),
@@ -243,7 +340,6 @@ const updateSessionProfile = useCallback((profile) => {
   );
 }
 
-// Custom hook for accessing authentication state.
 export function useAuth() {
   const context = useContext(AuthContext);
 
