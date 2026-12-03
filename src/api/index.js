@@ -15,3 +15,4 @@ export * from './aiChat';
 export * from './dashboard';
 export * from './accounts';
 export * from './savings';
+export * from './financialSummary';

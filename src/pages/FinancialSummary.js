@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react';
+import FinancialReport from '../components/FinancialReport';
 
 import {
     Alert,
@@ -1052,6 +1053,12 @@ export default function FinancialSummary() {
                         />
                     </Form.Group>
                 </header>
+
+                <FinancialReport
+                  month={month}
+                  reloadKey={reloadKey}
+                />
+
 
                 {success && (
                     <Alert

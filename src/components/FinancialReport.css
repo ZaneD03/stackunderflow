@@ -1,0 +1,137 @@
+
+/* Financial reporting layout */
+
+.financial-report {
+    width: 100%;
+    min-width: 0;
+}
+
+.financial-report-card {
+    border: 1px solid #e6eaf0;
+    border-radius: 14px;
+    background-color: var(--bs-body-bg, #ffffff);
+    color: var(--bs-body-color, #202b3c);
+    box-shadow: 0 3px 12px rgba(31, 41, 55, 0.035);
+}
+
+.financial-report-card .card-body {
+    padding: 22px;
+    min-width: 0;
+}
+
+.financial-report-section-title {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-bottom: 12px;
+    letter-spacing: -0.3px;
+}
+
+.financial-report-heading {
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin-bottom: 12px;
+}
+
+.financial-report-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--bs-secondary-color, #64748b);
+    margin-bottom: 12px;
+}
+
+.financial-report-value {
+    font-size: clamp(1.4rem, 2vw, 1.8rem);
+    font-weight: 700;
+    letter-spacing: -0.6px;
+    overflow-wrap: anywhere;
+}
+
+/* Budget allocation */
+
+.financial-allocation-bar {
+    height: 22px;
+    border-radius: 7px;
+    overflow: hidden;
+}
+
+.allocation-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 8px;
+    border-radius: 3px;
+}
+
+/* Emergency savings */
+
+.financial-savings-progress {
+    height: 10px;
+    border-radius: 10px;
+}
+
+/* Tables */
+
+.financial-report-table {
+    font-size: 0.85rem;
+    vertical-align: middle;
+}
+
+.financial-report-table th {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.financial-report-table td {
+    padding-top: 12px;
+    padding-bottom: 12px;
+}
+
+.financial-report-table td:last-child {
+    white-space: nowrap;
+}
+
+/* Financial feedback */
+
+.financial-insight {
+    padding: 14px 16px;
+    border-radius: 8px;
+}
+
+/* Charts */
+
+.financial-report-chart {
+    width: 100%;
+    height: 320px;
+    min-width: 0;
+}
+
+/* Loading state */
+
+.financial-report-loading {
+    min-height: 100px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+/* Responsive adjustments */
+
+@media (max-width: 576px) {
+    .financial-report-card .card-body {
+        padding: 16px;
+    }
+
+    .financial-report-chart {
+        height: 260px;
+    }
+
+    .financial-report-value {
+        font-size: 1.4rem;
+    }
+
+    .financial-report-section-title {
+        font-size: 1.15rem;
+    }
+}
