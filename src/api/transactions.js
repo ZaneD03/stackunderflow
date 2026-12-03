@@ -1,6 +1,6 @@
-// Transactions table: transaction_id, user_id, date, amount_cents.
+﻿// Transactions table: transaction_id, user_id, date, amount_cents.
 // Used by: FinancialSummary (transactions by month), Dashboard (activity
-// tables, Monthly Savings bar chart), AccountHeader (last deposit).
+// tables, Monthly Savings bar chart), account activity displays.
 // NOTE: these endpoints are not in the backend yet.
 import { get, post, del } from './client';
 import { centsToDollars } from './money';
@@ -36,3 +36,4 @@ export async function getMonthlyTotals(userId, options) {
   });
   return Object.keys(totals).sort().map((month) => ({ month, savings: totals[month] }));
 }
+

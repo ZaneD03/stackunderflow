@@ -1,42 +1,189 @@
-// Emergency_Funds table: emergency_fund_id, user_id, amount_cents, goal_number_cents.
-// Used by: Accounts + Account pages, AccountHeader (goal/current/remaining,
-// progress bar), Dashboard ("Emergency Savings" card).
-// NOTE: these endpoints are not in the backend yet.
-import { get, post, put } from './client';
-import { centsToDollars } from './money';
 
-// -> { emergencyFundId, userId, amountCents, goalNumberCents }, or 404 if none yet.
-export const getEmergencyFund = (userId, options) => get(`/users/${userId}/emergency-fund`, options);
+import {
+    get,
+    post,
+    put
+} from './client';
 
-// { goalNumberCents, amountCents? }  (first-time setup from the Budget page)
-export const createEmergencyFund = (userId, fund, options) =>
-  post(`/users/${userId}/emergency-fund`, fund, options);
+import {
+    normalizeSavingsValues,
+    getSavingsProgressState
+} from './savings';
 
-// { amountCents?, goalNumberCents? }  (deposit, or raise the goal after reaching it)
-export const updateEmergencyFund = (userId, changes, options) =>
-  put(`/users/${userId}/emergency-fund`, changes, options);
 
-// Works out the "accountProgress" value the Accounts and Dashboard pages switch on:
-//   0 = no emergency fund yet, 1 = goal in progress, 2 = goal reached.
-// -> { progress, fund, current, goal, remaining, percent }  (dollars)
-export async function getEmergencyFundProgress(userId, options) {
-  let fund;
-  try {
-    fund = await getEmergencyFund(userId, options);
-  } catch (err) {
-    if (err.status === 404) {
-      return { progress: 0, fund: null, current: 0, goal: 0, remaining: 0, percent: 0 };
+// Retrieve the authenticated user's emergency fund.
+
+export const getEmergencyFund = (
+    options = {}
+) => get(
+    '/emergency-fund',
+    options
+);
+
+
+// Create an emergency fund.
+
+export const createEmergencyFund = (
+    goalNumberCents,
+    amountCents = 0,
+    options = {}
+) => post(
+
+    '/emergency-fund',
+
+    {
+        goalNumberCents,
+        amountCents
+    },
+
+    options
+
+);
+
+
+// Update the emergency savings goal.
+
+export const updateEmergencyFundGoal = (
+    goalNumberCents,
+    options = {}
+) => put(
+
+    '/emergency-fund/goal',
+
+    {
+        goalNumberCents
+    },
+
+    options
+
+);
+
+
+// Deposit funds.
+
+export const depositEmergencyFund = (
+    amountCents,
+    options = {}
+) => post(
+
+    '/emergency-fund/deposit',
+
+    {
+        amountCents
+    },
+
+    options
+
+);
+
+
+// Withdraw funds.
+
+export const withdrawEmergencyFund = (
+    amountCents,
+    options = {}
+) => post(
+
+    '/emergency-fund/withdraw',
+
+    {
+        amountCents
+    },
+
+    options
+
+);
+
+
+// Normalize emergency savings information.
+
+export const normalizeEmergencyFund = (fund) => {
+
+    if (!fund) {
+        return null;
     }
-    throw err;
-  }
-  const current = centsToDollars(fund.amountCents);
-  const goal = centsToDollars(fund.goalNumberCents);
-  return {
-    progress: current >= goal ? 2 : 1,
-    fund,
-    current,
-    goal,
-    remaining: Math.max(goal - current, 0),
-    percent: goal > 0 ? Math.min((current / goal) * 100, 100) : 0,
-  };
-}
+
+    return {
+
+        ...fund,
+
+        accountId:
+            `emergency-${fund.emergencyFundId}`,
+
+        accountType: 'emergency',
+
+        ...normalizeSavingsValues(fund),
+
+        progress: getSavingsProgressState(fund)
+
+    };
+
+};
+
+
+// Retrieve emergency savings progress.
+
+export const getEmergencyFundProgress = async (
+    options = {}
+) => {
+
+    try {
+
+        const response =
+            await getEmergencyFund(options);
+
+        const fund =
+            normalizeEmergencyFund(response);
+
+        return {
+
+            progress: fund.progress,
+
+            fund,
+
+            current: fund.current,
+
+            goal: fund.goal,
+
+            remaining: fund.remaining,
+
+            percent: fund.percent,
+
+            displayPercent: fund.displayPercent,
+
+            goalReached: fund.goalReached
+
+        };
+
+    }
+    catch (error) {
+
+        if (error.status === 404) {
+
+            return {
+
+                progress: 0,
+
+                fund: null,
+
+                current: 0,
+
+                goal: 0,
+
+                remaining: 0,
+
+                percent: 0,
+
+                displayPercent: 0,
+
+                goalReached: false
+
+            };
+
+        }
+
+        throw error;
+
+    }
+
+};

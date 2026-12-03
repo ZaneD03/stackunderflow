@@ -1,43 +1,204 @@
-// Wishlists (wishlist_id, user_id, name) and Wishlist_Items
-// (wishlist_item_id, wishlist_id, name, link) tables.
-// Used by: Accounts page + AccountNode (name, number of items),
-// Account page (/account/:accountId), Dashboard ("Your Accounts").
-// NOTE: these endpoints are not in the backend yet.
+
 import { get, post, put, del } from './client';
 
-// ---- Wishlists ----
-export const getWishlists = (userId, options) => get(`/users/${userId}/wishlists`, options);
+const wishlistPath = (wishlistId) =>
+    `/wishlists/${encodeURIComponent(wishlistId)}`;
 
-// -> the wishlist, or a 404 ApiError (Account page should then navigate back to /accounts)
-export const getWishlist = (wishlistId, options) => get(`/wishlists/${wishlistId}`, options);
+const itemPath = (wishlistId, itemId) =>
+    `${wishlistPath(wishlistId)}/items/${encodeURIComponent(itemId)}`;
 
-// { name }
-export const createWishlist = (userId, wishlist, options) =>
-  post(`/users/${userId}/wishlists`, wishlist, options);
 
-export const updateWishlist = (wishlistId, changes, options) => put(`/wishlists/${wishlistId}`, changes, options);
+// ==========================================
+// WISHLIST OPERATIONS
+// ==========================================
 
-export const deleteWishlist = (wishlistId, options) => del(`/wishlists/${wishlistId}`, options);
+// Retrieve the authenticated user's wishlists.
 
-// ---- Items ----
-export const getWishlistItems = (wishlistId, options) => get(`/wishlists/${wishlistId}/items`, options);
+export const getWishlists = (
+    options = {}
+) => get(
+    '/wishlists',
+    options
+);
 
-// { name, link }
-export const addWishlistItem = (wishlistId, item, options) =>
-  post(`/wishlists/${wishlistId}/items`, item, options);
 
-export const updateWishlistItem = (itemId, changes, options) => put(`/wishlist-items/${itemId}`, changes, options);
+// Retrieve a wishlist and its items.
 
-export const deleteWishlistItem = (itemId, options) => del(`/wishlist-items/${itemId}`, options);
+export const getWishlist = (
+    wishlistId,
+    options = {}
+) => get(
+    wishlistPath(wishlistId),
+    options
+);
 
-// Wishlists with their items and item count, for AccountNode cards:
-// -> [{ wishlistId, userId, name, items, numItems }]
-export async function getWishlistsWithItems(userId, options) {
-  const wishlists = await getWishlists(userId, options);
-  return Promise.all(
-    wishlists.map(async (wishlist) => {
-      const items = await getWishlistItems(wishlist.wishlistId, options);
-      return { ...wishlist, items, numItems: items.length };
-    })
-  );
+
+// Create a wishlist.
+
+export const createWishlist = (
+    wishlist,
+    options = {}
+) => post(
+    '/wishlists',
+    wishlist,
+    options
+);
+
+
+// Rename a wishlist.
+
+export const updateWishlist = (
+    wishlistId,
+    changes,
+    options = {}
+) => put(
+    wishlistPath(wishlistId),
+    changes,
+    options
+);
+
+
+// Delete a wishlist.
+
+export const deleteWishlist = (
+    wishlistId,
+    options = {}
+) => del(
+    wishlistPath(wishlistId),
+    options
+);
+
+
+// ==========================================
+// WISHLIST ITEM OPERATIONS
+// ==========================================
+
+// Retrieve all items.
+
+export const getWishlistItems = (
+    wishlistId,
+    options = {}
+) => get(
+    `${wishlistPath(wishlistId)}/items`,
+    options
+);
+
+
+// Retrieve an individual item.
+
+export const getWishlistItem = (
+    wishlistId,
+    itemId,
+    options = {}
+) => get(
+    itemPath(wishlistId, itemId),
+    options
+);
+
+
+// Add an item.
+
+export const addWishlistItem = (
+    wishlistId,
+    item,
+    options = {}
+) => post(
+    `${wishlistPath(wishlistId)}/items`,
+    item,
+    options
+);
+
+
+// Modify an item.
+
+export const updateWishlistItem = (
+    wishlistId,
+    itemId,
+    changes,
+    options = {}
+) => put(
+    itemPath(wishlistId, itemId),
+    changes,
+    options
+);
+
+
+// Delete an item.
+
+export const deleteWishlistItem = (
+    wishlistId,
+    itemId,
+    options = {}
+) => del(
+    itemPath(wishlistId, itemId),
+    options
+);
+
+
+// ==========================================
+// RESPONSE NORMALIZATION
+// ==========================================
+
+export const normalizeWishlist = (wishlist) => {
+
+    if (!wishlist) {
+        return null;
+    }
+
+    const items = Array.isArray(wishlist.items)
+        ? wishlist.items
+        : [];
+
+    return {
+        ...wishlist,
+
+        accountId:
+            wishlist.accountId ??
+            `wishlist-${wishlist.wishlistId}`,
+
+        accountType: 'wishlist',
+
+        items,
+
+        itemCount:
+            wishlist.itemCount ?? items.length,
+
+        numItems:
+            wishlist.itemCount ?? items.length
+    };
+};
+
+
+// Retrieve normalized wishlist details.
+
+export const getWishlistDetails = async (
+    wishlistId,
+    options = {}
+) => {
+
+    const response = await getWishlist(
+        wishlistId,
+        options
+    );
+
+    return normalizeWishlist(response);
+};
+
+
+// Retrieve all wishlists with their items.
+
+export async function getWishlistsWithItems(
+    options = {}
+) {
+
+    const wishlists = await getWishlists(options);
+
+    return Promise.all(
+        wishlists.map(wishlist =>
+            getWishlistDetails(
+                wishlist.wishlistId,
+                options
+            )
+        )
+    );
 }
