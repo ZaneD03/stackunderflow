@@ -1181,7 +1181,15 @@ function Dashboard() {
                     </p>
                 </Col>
 
-                <Col xs="auto">
+                <Col xs="auto" className="d-flex gap-2">
+                    <Button
+                        as={Link}
+                        to="/ai-chat"
+                        variant="primary"
+                    >
+                        ✦ Ask AI Assistant
+                    </Button>
+
                     <Button
                         variant="outline-primary"
                         onClick={refreshDashboard}

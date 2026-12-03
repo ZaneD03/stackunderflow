@@ -14,6 +14,7 @@ import AccountsPage from './pages/Accounts';
 import BudgetPage from './pages/Budget';
 import Dashboard from './pages/Dashboard';
 import Account from './pages/Account';
+import AIChat from './pages/AIChat';
 
 import {
   BrowserRouter,
@@ -78,6 +79,11 @@ function App() {
               <Route
                 path="/budget"
                 element={<BudgetPage />}
+              />
+
+              <Route
+                path="/ai-chat"
+                element={<AIChat />}
               />
 
               <Route
