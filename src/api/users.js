@@ -1,14 +1,22 @@
-// Users table: user_id, first_name, last_name, username, email, date_created.
-// Used by: MyAccount (profile), Dashboard ("Good morning, {firstName}").
-import { get, put, del } from './client';
 
-// GET /api/users (exists) -> [{ userId, firstName, lastName, username }]
-export const getUsers = (options) => get('/users', options);
+import { get, put, request } from './client';
 
-// The rest are not in the backend yet.
-export const getUser = (userId, options) => get(`/users/${userId}`, options);
+// Retrieve the authenticated user's profile.
+export const getUserProfile = (options = {}) =>
+    get('/users/me', options);
 
-// { firstName, lastName, username, email }
-export const updateUser = (userId, changes, options) => put(`/users/${userId}`, changes, options);
+// Update the authenticated user's profile.
+export const updateUserProfile = (profile, options = {}) =>
+    put('/users/me', profile, options);
 
-export const deleteUser = (userId, options) => del(`/users/${userId}`, options);
+// Change the authenticated user's password.
+export const changeUserPassword = (passwords, options = {}) =>
+    put('/users/me/password', passwords, options);
+
+// Permanently delete the authenticated user's account.
+export const deleteUserAccount = (confirmation, options = {}) =>
+    request('/users/me', {
+        ...options,
+        method: 'DELETE',
+        body: confirmation
+    });

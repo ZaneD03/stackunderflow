@@ -94,6 +94,24 @@ export function AuthProvider({ children }) {
     [saveSession]
   );
 
+  // Synchronize an updated authenticated profile.
+const updateSessionProfile = useCallback((profile) => {
+    setUser(previous => {
+        if (
+            !previous ||
+            !getToken() ||
+            previous.userId !== profile.userId
+        ) {
+            return previous;
+        }
+
+        return {
+            ...previous,
+            ...profile
+        };
+    });
+}, []);
+
   // Refresh the authenticated user's profile.
   const refreshUser = useCallback(async () => {
     try {
@@ -214,6 +232,7 @@ export function AuthProvider({ children }) {
     register,
     logout,
     refreshUser,
+    updateSessionProfile,
     clearAuthError: () => setAuthError(null),
   };
 
