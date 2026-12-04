@@ -18,7 +18,10 @@ export class ApiError extends Error {
 
 // Construct the complete API URL.
 function buildUrl(path, query) {
-  const url = new URL(API_BASE_URL + path);
+  const url = new URL(
+    API_BASE_URL + path,
+    window.location.origin
+  );
 
   if (query) {
     Object.entries(query).forEach(([key, value]) => {
