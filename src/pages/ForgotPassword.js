@@ -1,26 +1,48 @@
-import { useState } from 'react';
-import { Alert, Button, Form } from 'react-bootstrap';
+
+import { Alert, Button } from 'react-bootstrap';
+import { Link } from 'react-router-dom';
+
 import AuthLayout from '../components/AuthLayout';
 
 export default function ForgotPassword() {
-  const [complete, setComplete] = useState(false);
-
-  function handleSubmit(event) {
-    event.preventDefault();
-    setComplete(true);
-  }
-
   return (
-    <AuthLayout title="Forgot password?" description="Enter the email address associated with your account.">
-      {complete && <Alert variant="info" role="status">Demo complete: your email passed validation. No reset email was sent. Email delivery requires the backend connection.</Alert>}
-      <Form onSubmit={handleSubmit} onChange={() => setComplete(false)} aria-label="Reset password">
-        <Form.Group className="mb-4" controlId="reset-email">
-          <Form.Label>Email address</Form.Label>
-          <Form.Control name="email" type="email" autoComplete="email" placeholder="you@example.com" required size="lg" />
-        </Form.Group>
-        <Button type="submit" size="lg" className="w-100" aria-describedby="reset-demo-note">Request reset link (demo)</Button>
-        <p id="reset-demo-note" className="login-prototype-note">Frontend preview only. This form demonstrates the reset request; it does not change your password.</p>
-      </Form>
+    <AuthLayout
+      title="Forgot password?"
+      description="Recover access to your account."
+    >
+      <Alert variant="warning">
+        <Alert.Heading className="h5">
+          Password recovery unavailable
+        </Alert.Heading>
+
+        <p className="mb-0">
+          Automated password recovery is not currently
+          available. Please contact support for assistance
+          accessing your account.
+        </p>
+      </Alert>
+
+      <div className="d-grid gap-3">
+
+        <Button
+          as={Link}
+          to="/contact-us"
+          variant="primary"
+          size="lg"
+        >
+          Contact Support
+        </Button>
+
+        <Button
+          as={Link}
+          to="/"
+          variant="outline-secondary"
+          size="lg"
+        >
+          Return to Login
+        </Button>
+
+      </div>
     </AuthLayout>
   );
 }

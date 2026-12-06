@@ -89,3 +89,223 @@ body:not(:has(.summary-page)) .btn-outline-primary {
   --bs-btn-color: #9dbdff;
   --bs-btn-border-color: #9dbdff;
 }
+
+/* ==========================================
+   Final responsive and theme hardening
+   ========================================== */
+
+/* Prevent content from expanding grid and flex layouts. */
+
+.dashboard-page .row > *,
+.summary-page .row > *,
+.simple-page .row > * {
+    min-width: 0;
+}
+
+.dashboard-card,
+.financial-report-card,
+.summary-panel,
+.simple-card {
+    min-width: 0;
+}
+
+/* Support long financial values and user-provided text. */
+
+.summary-value,
+.financial-report-value,
+.summary-page .card h3,
+.profile-heading,
+.simple-card .card-body,
+.dashboard-account-name {
+    overflow-wrap: anywhere;
+}
+
+.profile-avatar {
+    flex-shrink: 0;
+}
+
+.profile-heading > * {
+    min-width: 0;
+}
+
+/* Keep tables inside their containing panels. */
+
+.summary-table-wrap,
+.table-responsive {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.summary-table-wrap table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.summary-table-wrap th,
+.summary-table-wrap td {
+    padding: 12px;
+    border-bottom: 1px solid var(--bs-border-color);
+    vertical-align: middle;
+}
+
+.summary-table-wrap th {
+    background-color: var(--bs-tertiary-bg);
+    color: var(--bs-secondary-color);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.summary-table-wrap td {
+    color: var(--bs-body-color);
+}
+
+/* Financial chart containers. */
+
+.dashboard-chart,
+.financial-report-chart {
+    max-width: 100%;
+    min-width: 0;
+}
+
+/* Responsive navigation. */
+
+.navbar-brand {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* ==========================================
+   Dark mode corrections
+   ========================================== */
+
+[data-bs-theme="dark"] .dashboard-empty-state {
+    background-color: var(--bs-tertiary-bg);
+    color: var(--bs-secondary-color);
+    border-color: var(--bs-border-color);
+}
+
+[data-bs-theme="dark"] .savings-progress,
+[data-bs-theme="dark"] .summary-bar {
+    background-color: var(--bs-tertiary-bg);
+}
+
+[data-bs-theme="dark"] .financial-report-card {
+    background-color: #202c3c;
+    border-color: #405066;
+    color: #e2e8f0;
+}
+
+[data-bs-theme="dark"] .summary-eyebrow {
+    color: #9dbdff;
+}
+
+[data-bs-theme="dark"] .summary-heading p:not(.summary-eyebrow),
+[data-bs-theme="dark"] .summary-muted,
+[data-bs-theme="dark"] .summary-label {
+    color: #b1c0d2;
+}
+
+[data-bs-theme="dark"] .summary-table-wrap th,
+[data-bs-theme="dark"] .summary-table-wrap td {
+    border-color: #405066;
+}
+
+[data-bs-theme="dark"] .recharts-cartesian-axis-tick-value {
+    fill: #b1c0d2;
+}
+
+[data-bs-theme="dark"] .recharts-cartesian-grid line {
+    stroke: #405066;
+}
+
+[data-bs-theme="dark"] .recharts-default-tooltip {
+    background-color: #202c3c !important;
+    border-color: #405066 !important;
+    color: #e2e8f0 !important;
+}
+
+[data-bs-theme="dark"] .recharts-tooltip-label {
+    color: #e2e8f0;
+}
+
+/* ==========================================
+   Tablet and mobile adjustments
+   ========================================== */
+
+@media (max-width: 767.98px) {
+
+    .summary-heading,
+    .summary-section-heading {
+        flex-wrap: wrap;
+        align-items: flex-start;
+    }
+
+    .summary-heading > *,
+    .summary-section-heading > * {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .summary-heading input[type="month"] {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .summary-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .navbar .dropdown-menu {
+        max-width: calc(100vw - 32px);
+    }
+}
+
+@media (max-width: 575.98px) {
+
+    .summary-content {
+        padding: 24px 16px 40px;
+    }
+
+    .summary-panel {
+        padding: 16px;
+    }
+
+    .summary-page .card h3 {
+        font-size: 1.35rem;
+    }
+
+    .summary-stats {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .summary-table-wrap th,
+    .summary-table-wrap td {
+        padding: 10px;
+    }
+
+    .navbar-brand {
+        font-size: 1rem;
+        max-width: calc(100% - 65px);
+    }
+
+    .simple-card .card-body {
+        padding: 16px;
+    }
+
+    .profile-heading {
+        flex-wrap: wrap;
+    }
+
+    .login-form-panel {
+        padding: 28px 16px;
+    }
+
+    .modal-dialog {
+        margin: 12px;
+    }
+
+    .modal-footer {
+        flex-wrap: wrap;
+    }
+}

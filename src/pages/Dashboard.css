@@ -101,48 +101,6 @@
   padding-bottom: 12px;
   border-bottom: 1px solid #f1f3f9;
 }
-.dashboard-button {
-  background-color: #2764e7;
-  border: 1px solid #2764e7;
-  color: #ffffff;
-  transition: all 0.2s ease;
-}
-
-.dashboard-button:hover {
-  background-color: transparent;
-  border-color: #2764e7;
-  color: #2764e7;
-}
-
-.dashboard-button:active {
-  background-color: transparent !important;
-  border-color: #2764e7 !important;
-  color: #2764e7 !important;
-}
-.welcome-card {
-  border: none;
-}
-
-.welcome-icon {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 22px;
-  border-radius: 18px;
-  background: #e9efff;
-  color: #2764e7;
-  font-size: 2rem;
-  font-weight: 700;
-}
-
-.welcome-description {
-  max-width: 480px;
-  line-height: 1.7;
-  margin-top: 12px;
-  margin-bottom: 24px;
-}
 
 @media (max-width: 576px) {
   .dashboard-page {
@@ -151,5 +109,107 @@
 
   .summary-card .card-body {
     padding: 17px;
+  }
+}
+
+
+/* ==========================================
+   Integrated Dashboard components
+   ========================================== */
+
+.dashboard-loading {
+  min-height: 50vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.dashboard-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.dashboard-section-header .section-heading {
+  margin-bottom: 0;
+}
+
+.dashboard-empty-state {
+  min-height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 16px;
+  color: #64748b;
+  background-color: #f7f8fc;
+  border: 1px dashed #e6eaf0;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  margin: 16px 0;
+}
+
+.dashboard-chart {
+  width: 100%;
+  height: 320px;
+  min-width: 0;
+}
+
+.dashboard-account-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-page .account-item:last-of-type {
+  border-bottom: none;
+}
+
+.dashboard-page .dashboard-card .card-body {
+  min-width: 0;
+}
+
+.dashboard-page .dashboard-table td {
+  overflow-wrap: anywhere;
+}
+
+.dashboard-page .dashboard-table td:last-child {
+  white-space: nowrap;
+}
+
+.dashboard-page .recharts-wrapper {
+  font-size: 0.85rem;
+}
+
+/* ==========================================
+   Mobile Dashboard adjustments
+   ========================================== */
+
+@media (max-width: 576px) {
+  .dashboard-chart {
+    height: 280px;
+  }
+
+  .dashboard-section-header {
+    align-items: flex-start;
+  }
+
+  .dashboard-page .summary-value {
+    font-size: 1.4rem;
+  }
+
+  .dashboard-page .dashboard-card .card-body {
+    padding: 16px;
+  }
+
+  .dashboard-page .dashboard-heading {
+    margin-bottom: 8px;
+  }
+
+  .dashboard-page .account-item {
+    gap: 8px;
   }
 }

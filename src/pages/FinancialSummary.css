@@ -16,8 +16,9 @@
 .summary-stat:first-child h2, .summary-stat:first-child p { color: #d4e3f0; }
 .summary-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
 .summary-section-heading h2 { font-size: 18px; font-weight: 650; margin: 0; }
-.summary-section-heading a, .summary-section-heading button { font-size: 12px; color: #315cbd; white-space: nowrap; }
-.summary-section-heading button { border: 0; background: transparent; padding: 6px 0; text-decoration: underline; }
+.summary-section-heading a {font-size: 12px;color: #315cbd;white-space: nowrap;}
+.summary-section-heading .btn {font-size: 14px;white-space: nowrap;}
+.summary-heading input[type="month"] {min-width: 180px;}
 .summary-muted { margin: 10px 0 24px; }
 .summary-account { display: flex; align-items: center; gap: 12px; padding: 18px 0; border-bottom: 1px solid #edf0f5; }
 .summary-account-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #eef3fc; color: #315cbd; flex-shrink: 0; font-weight: 600; }
