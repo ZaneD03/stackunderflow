@@ -134,6 +134,18 @@ export const deleteWishlistItem = (
     options
 );
 
+// Record a wishlist item purchase.
+// The backend automatically creates the associated transaction.
+export const purchaseWishlistItem = (
+    wishlistId,
+    itemId,
+    options = {}
+) => post(
+    `${itemPath(wishlistId, itemId)}/purchase`,
+    {},
+    options
+);
+
 
 // ==========================================
 // RESPONSE NORMALIZATION
@@ -146,8 +158,20 @@ export const normalizeWishlist = (wishlist) => {
     }
 
     const items = Array.isArray(wishlist.items)
-        ? wishlist.items
-        : [];
+    ? [...wishlist.items].sort((a, b) => {
+        const priceA =
+            a.priceCents ?? Number.POSITIVE_INFINITY;
+
+        const priceB =
+            b.priceCents ?? Number.POSITIVE_INFINITY;
+
+        if (priceA !== priceB) {
+            return priceA < priceB ? -1 : 1;
+        }
+
+        return a.name.localeCompare(b.name);
+    })
+    : [];
 
     return {
         ...wishlist,

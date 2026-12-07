@@ -199,6 +199,8 @@ export default function FinancialSummary() {
 
     // Transaction form
 
+    const [transactionName, setTransactionName] = useState('');
+
     const [formOpen, setFormOpen] =
         useState(false);
 
@@ -322,6 +324,7 @@ export default function FinancialSummary() {
     // ==========================================
 
     function openCreateForm() {
+        setTransactionName('');
         setEditingTransaction(null);
 
         const today = getCurrentDate();
@@ -340,6 +343,8 @@ export default function FinancialSummary() {
     }
 
     function openEditForm(transaction) {
+        if (saving || !transaction.isEditable) return;
+        setTransactionName(transaction.name);
         setEditingTransaction(transaction);
 
         setTransactionDate(
@@ -357,6 +362,7 @@ export default function FinancialSummary() {
     }
 
     function resetForm() {
+        setTransactionName('');
         setFormOpen(false);
         setEditingTransaction(null);
         setTransactionAmount('');
@@ -386,6 +392,16 @@ export default function FinancialSummary() {
         setSuccess('');
         setActionError('');
 
+        const name = transactionName.trim();
+        if (!name || name.length > 100) {
+            setFormError('Enter a transaction name between 1 and 100 characters.');
+            return;
+        }
+        if (editingTransaction && !editingTransaction.isEditable) {
+            setFormError('Automatically recorded transactions cannot be edited.');
+            return;
+        }
+
         if (!isValidDate(transactionDate)) {
             setFormError(
                 'Enter a valid transaction date.'
@@ -408,6 +424,7 @@ export default function FinancialSummary() {
         }
 
         const request = {
+            name,
             date: transactionDate,
             amountCents
         };
@@ -469,7 +486,7 @@ export default function FinancialSummary() {
 
                 setActionError(
                     'The operation could not be confirmed. ' +
-                    'Refresh the transaction history before retrying.'
+                    'Reload the page using your browser before retrying.'
                 );
 
                 return;
@@ -492,6 +509,7 @@ export default function FinancialSummary() {
     // ==========================================
 
     function openDeleteConfirmation(transaction) {
+        if (saving || !transaction.isEditable) return;
         setDeleteTarget(transaction);
         setDeleteError('');
         setSuccess('');
@@ -508,7 +526,7 @@ export default function FinancialSummary() {
     }
 
     async function handleDeleteTransaction() {
-        if (!deleteTarget || saving) {
+        if (!deleteTarget || saving || !deleteTarget.isEditable) {
             return;
         }
 
@@ -553,7 +571,7 @@ export default function FinancialSummary() {
 
                 setActionError(
                     'Deletion could not be confirmed. ' +
-                    'Refresh the transaction history before retrying.'
+                    'Reload the page using your browser before retrying.'
                 );
 
                 return;
@@ -745,7 +763,7 @@ const transactions =
                                 </th>
 
                                 <th scope="col">
-                                    Transaction ID
+                                    Name
                                 </th>
 
                                 <th scope="col">
@@ -773,7 +791,10 @@ const transactions =
                                         </td>
 
                                         <td>
-                                            #{transaction.transactionId}
+                                            <div className="fw-semibold">{transaction.name}</div>
+                                            <small className="text-muted">
+                                                {({manual: 'Manual transaction', wishlist_purchase: 'Wishlist purchase', emergency_deposit: 'Emergency savings deposit', emergency_withdrawal: 'Emergency savings withdrawal'})[transaction.transactionType] ?? 'Recorded transaction'}
+                                            </small>
                                         </td>
 
                                         <td className="fw-semibold">
@@ -783,6 +804,7 @@ const transactions =
                                         </td>
 
                                         <td>
+                                            {transaction.isEditable ? (
                                             <div className="d-flex flex-wrap gap-2">
                                                 <Button
                                                     size="sm"
@@ -810,6 +832,9 @@ const transactions =
                                                     Delete
                                                 </Button>
                                             </div>
+                                            ) : (
+                                                <span className="text-muted small">Recorded · Read only</span>
+                                            )}
                                         </td>
                                     </tr>
                                 )
@@ -857,6 +882,12 @@ const transactions =
                         )}
 
                         <fieldset disabled={saving}>
+                            <Form.Group className="mb-3" controlId="transaction-name">
+                                <Form.Label>Transaction name</Form.Label>
+                                <Form.Control type="text" value={transactionName}
+                                    onChange={event => setTransactionName(event.target.value)}
+                                    placeholder="e.g. Weekly Groceries" maxLength={100} required />
+                            </Form.Group>
                             <Form.Group
                                 className="mb-3"
                                 controlId="transaction-date"
@@ -984,6 +1015,9 @@ const transactions =
                         <Card className="mb-3">
                             <Card.Body>
                                 <p className="mb-1">
+                                    <strong>Name:</strong> {deleteTarget.name}
+                                </p>
+                                <p className="mb-1">
                                     <strong>Date:</strong>
                                     {' '}
                                     {formatDate(
@@ -1069,13 +1103,7 @@ const transactions =
                     </Form.Group>
                 </header>
 
-                <FinancialReport
-    report={currentReport}
-    month={month}
-    loading={loading}
-    error={error}
-    onRetry={refreshTransactions}
-/>
+
 
 
                 {success && (
@@ -1098,24 +1126,15 @@ const transactions =
                     </Alert>
                 )}
 
-                {renderSummaryCards()}
 
                 <section className="summary-panel summary-transactions">
                     <div className="summary-section-heading">
                         <h2>
-                            {showAll
-                                ? 'All transactions'
-                                : 'Recent transactions'}
+                            Transaction History
                         </h2>
 
                         <div className="d-flex flex-wrap gap-2">
-                            <Button
-                                variant="outline-secondary"
-                                onClick={refreshTransactions}
-                                disabled={loading || saving}
-                            >
-                                Refresh
-                            </Button>
+
 
                             <Button
                                 variant="success"
@@ -1157,6 +1176,16 @@ const transactions =
                             </div>
                         )}
                 </section>
+
+                {renderSummaryCards()}
+
+                <FinancialReport
+                    report={currentReport}
+                    month={month}
+                    loading={loading}
+                    error={error}
+                    onRetry={refreshTransactions}
+                />
             </main>
 
             {renderTransactionModal()}

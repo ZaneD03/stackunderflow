@@ -61,3 +61,7 @@
 .summary-chat-composer input { width: 100%; min-width: 0; border: 0; background: transparent; padding: 6px; font-size: 14px; }
 .summary-chat-composer button { border: 0; border-radius: 8px; background: #e0e6f2; color: #60728d; padding: 6px 12px; }
 @media (max-width: 540px) { .summary-chat-widget { right: 16px; bottom: 16px; } }
+
+/* Transaction history precedes financial reports. */
+.summary-transactions { margin-bottom: 24px; }
+.summary-transactions td:nth-child(2) { overflow-wrap: anywhere; }

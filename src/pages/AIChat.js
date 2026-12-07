@@ -4,7 +4,7 @@
 // are only saved when the user presses Confirm.
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Alert, Badge, Button, Dropdown, Spinner } from 'react-bootstrap';
 
 import AppHeader from '../components/header';
@@ -71,7 +71,18 @@ const fromServer = (message) => ({
 });
 
 export default function AIChat() {
+  const { user, loading } = useAuth();
+  const { pathname } = useLocation();
+  if (loading || !user) return null;
+  return <PersistentChat key={user.userId} pathname={pathname} />;
+}
+
+function PersistentChat({ pathname }) {
   const { user } = useAuth();
+  const [open, setOpen] = useState(false);
+  const full = pathname === '/ai-chat';
+  const allowed = full || ['/dashboard', '/accounts', '/budget', '/financial-summary', '/my-account', '/settings', '/contact-us'].includes(pathname) || pathname.startsWith('/account/');
+  const visible = allowed && (full || open);
 
   const [status, setStatus] = useState(null);
   const [statusError, setStatusError] = useState(false);
@@ -113,8 +124,11 @@ export default function AIChat() {
   }, [loadStatus, loadConversations]);
 
   useEffect(() => {
-    listEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages, waiting, toolLabel]);
+    if (visible) {
+      const container = listEnd.current?.parentElement;
+      if (container) container.scrollTop = container.scrollHeight;
+    }
+  }, [messages, waiting, toolLabel, visible]);
 
   const updateMessage = (id, change) =>
     setMessages((previous) => previous.map((m) => (m.id === id ? { ...m, ...change(m) } : m)));
@@ -123,7 +137,7 @@ export default function AIChat() {
 
   async function handleSend(text) {
     const message = text.trim();
-    if (!message || waiting || !canChat) return;
+    if (!message || waiting || abortRef.current || !canChat) return;
 
     const assistantId = localId();
     setMessages((previous) => [
@@ -161,6 +175,7 @@ export default function AIChat() {
         conversationId,
         signal: controller.signal,
         onEvent: (name, data) => {
+          if (controller.signal.aborted) return;
           switch (name) {
             case 'conversation':
               setConversationId(data.conversationId);
@@ -201,6 +216,7 @@ export default function AIChat() {
         showError(err.message || 'Something went wrong. Please try again.');
       }
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       if (!controller.signal.aborted) {
         setWaiting(false);
         setToolLabel('');
@@ -240,6 +256,7 @@ export default function AIChat() {
 
   function startNewChat() {
     abortRef.current?.abort();
+    abortRef.current = null;
     setWaiting(false);
     setToolLabel('');
     setConversationId(null);
@@ -251,6 +268,7 @@ export default function AIChat() {
   async function openConversation(id) {
     if (id === conversationId) return;
     abortRef.current?.abort();
+    abortRef.current = null;
     setWaiting(false);
     setLoadingConversation(true);
     try {
@@ -285,12 +303,12 @@ export default function AIChat() {
   const showTyping = waiting && !messages.some((m) => m.streaming && m.text);
 
   return (
-    <div className="ai-chat-page">
-      <AppHeader />
-
-      <main className="ai-chat-main">
+    <div className={full ? 'ai-chat-page' : 'ai-chat-page ai-chat-floating'} hidden={!allowed}>
+      {full && <AppHeader />}
+      {!full && <button type="button" className="ai-chat-launcher" aria-expanded={open} aria-controls="persistent-ai-chat" onClick={() => setOpen(value => !value)}>{open ? 'Minimize chat' : '✦ AI Chat'}</button>}
+      <main id="persistent-ai-chat" className="ai-chat-main" hidden={!visible}>
         <div className="ai-chat-topbar">
-          <Link to="/dashboard" className="ai-chat-back">← Back to Dashboard</Link>
+          {full ? <Link to="/dashboard" className="ai-chat-back" onClick={() => setOpen(true)}>← Back to Dashboard</Link> : <Link to="/ai-chat" className="ai-chat-back">Full chat ↗</Link>}
           <div className="d-flex gap-2">
             {conversations.length > 0 && (
               <Dropdown align="end">
@@ -302,6 +320,7 @@ export default function AIChat() {
                     <Dropdown.Item
                       key={c.conversationId}
                       active={c.conversationId === conversationId}
+                      disabled={waiting || loadingConversation}
                       onClick={() => openConversation(c.conversationId)}
                     >
                       <span className="ai-chat-history-title">{c.title}</span>
@@ -312,12 +331,12 @@ export default function AIChat() {
               </Dropdown>
             )}
             {conversationId && (
-              <Button variant="outline-danger" size="sm" onClick={removeConversation} disabled={waiting}>
+              <Button variant="outline-danger" size="sm" onClick={removeConversation} disabled={waiting || loadingConversation}>
                 Delete chat
               </Button>
             )}
             {messages.length > 0 && (
-              <Button variant="outline-secondary" size="sm" onClick={startNewChat}>
+              <Button variant="outline-secondary" size="sm" onClick={startNewChat} disabled={waiting || loadingConversation}>
                 New chat
               </Button>
             )}
@@ -418,7 +437,6 @@ export default function AIChat() {
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={handleKeyDown}
               disabled={status !== null && !available}
-              autoFocus
             />
             <Button type="submit" disabled={!draft.trim() || waiting || !canChat} aria-label="Send message">
               Send

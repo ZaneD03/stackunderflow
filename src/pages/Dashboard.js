@@ -1190,12 +1190,7 @@ function Dashboard() {
                         ✦ Ask AI Assistant
                     </Button>
 
-                    <Button
-                        variant="outline-primary"
-                        onClick={refreshDashboard}
-                    >
-                        Refresh Dashboard
-                    </Button>
+
                 </Col>
             </Row>
 

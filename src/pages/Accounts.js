@@ -757,20 +757,10 @@ const renderAdditionalAccounts = () => {
             <AppHeader />
 
             <Container className="py-4">
-                <div className="d-flex justify-content-between align-items-center mb-4">
+                <div className="mb-4">
                     <h1 className="mb-0">
                         Your Accounts
                     </h1>
-
-                    <Button
-                        variant="outline-secondary"
-                        disabled={loading || saving || wishlistSaving}
-                        onClick={() =>
-                            setReloadKey(previous => previous + 1)
-                        }
-                    >
-                        Refresh
-                    </Button>
                 </div>
 
                 {success && (

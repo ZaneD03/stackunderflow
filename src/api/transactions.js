@@ -32,15 +32,21 @@ export const getTransaction = (
 ) =>
     get(transactionPath(transactionId), options);
 
-// Create a transaction.
+// Create a manual transaction.
 //
 // Expected body:
 // {
+//     name: 'Weekly Groceries',
 //     date: '2026-12-03',
 //     amountCents: 25000
 // }
 //
+// Name and amount are required.
 // Date is optional during creation.
+//
+// Automatically generated transactions
+// are created by their associated backend
+// financial operations.
 
 export const addTransaction = (
     transaction,
@@ -85,18 +91,34 @@ export function normalizeTransaction(transaction) {
         return null;
     }
 
+    const transactionType =
+        transaction.transactionType ?? 'manual';
+
     return {
         ...transaction,
 
-        // Convert integer cents into display dollars.
+        name:
+            transaction.name?.trim() ||
+            'Transaction',
+
+        transactionType,
+
+        wishlistItemId:
+            transaction.wishlistItemId ?? null,
+
+        isEditable:
+            transaction.isEditable !== false &&
+            transactionType === 'manual',
+
         amount: centsToDollars(
             transaction.amountCents
         ),
 
-        // Support date-only and timestamp records.
-        calendarDate: transaction.date.slice(0, 10),
+        calendarDate:
+            transaction.date.slice(0, 10),
 
-        month: transaction.date.slice(0, 7)
+        month:
+            transaction.date.slice(0, 7)
     };
 }
 

@@ -83,7 +83,7 @@ function App() {
 
               <Route
                 path="/ai-chat"
-                element={<AIChat />}
+                element={null}
               />
 
               <Route
@@ -99,6 +99,7 @@ function App() {
             </Route>
 
           </Routes>
+          <AIChat />
         </BrowserRouter>
       </AuthProvider>
     </ThemeProvider>

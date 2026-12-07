@@ -302,8 +302,8 @@ function Account() {
                 updatedFund.accountId !== accountId
             ) {
                 throw new Error(
-                    'Unexpected account response. Refresh the page.'
-                );
+                    'Unexpected account response. Reload the page using your browser.'
+                                );
             }
 
             // Preserve existing account metadata while
@@ -352,8 +352,7 @@ function Account() {
 
                 setActionError(
                     'The operation could not be confirmed. ' +
-                    'Refresh your account before attempting it again.'
-                );
+                    'Reload the page using your browser before attempting it again.'                );
 
                 return;
 
@@ -848,22 +847,6 @@ function Account() {
                         Back to Accounts
                     </Button>
 
-                    <Button
-                        variant="outline-secondary"
-                        disabled={loading || saving}
-                        onClick={() => {
-
-                            setSuccess('');
-                            setActionError('');
-
-                            setReloadKey(
-                                previous => previous + 1
-                            );
-
-                        }}
-                    >
-                        Refresh
-                    </Button>
 
                 </div>
 

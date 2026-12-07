@@ -233,7 +233,7 @@ export default function MyAccount() {
 
             setError(
                 err.status === 0
-                    ? 'The update could not be confirmed. Refresh your profile before retrying.'
+                    ? 'The update could not be confirmed. Reload the page using your browser before retrying.'
                     : getErrorMessage(err)
             );
 
@@ -442,15 +442,7 @@ export default function MyAccount() {
                                         Cancel
                                     </Button>
 
-                                    <Button
-                                        type="button"
-                                        variant="outline-secondary"
-                                        onClick={() =>
-                                            setReloadKey(previous => previous + 1)
-                                        }
-                                    >
-                                        Refresh Profile
-                                    </Button>
+
                                 </div>
                             </fieldset>
                         </Form>
